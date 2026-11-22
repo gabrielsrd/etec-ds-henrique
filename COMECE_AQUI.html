@@ -473,12 +473,14 @@
       });
       if (!Array.isArray(obj.completedDays)) obj.completedDays = [];
       if (!Array.isArray(obj.wrongQueue)) obj.wrongQueue = [];
-      // Remove erros pendentes de provas/questões que não existem mais
-      obj.wrongQueue = obj.wrongQueue.filter((k) => {
+      // Remove histórico e erros pendentes de provas/questões que não existem mais
+      const validQ = (k) => {
         const i = String(k).lastIndexOf("_");
         const ex = D.exams[String(k).slice(0, i)];
         return !!(ex && ex.questions.some((q) => q.num === Number(String(k).slice(i + 1))));
-      });
+      };
+      obj.wrongQueue = obj.wrongQueue.filter(validQ);
+      obj.qHistory = Object.fromEntries(Object.entries(obj.qHistory).filter(([k]) => validQ(k)));
       if (obj.vfVersion !== D.cardsVersion) { obj.vfHistory = {}; obj.vfVersion = D.cardsVersion; }
       return obj;
     }

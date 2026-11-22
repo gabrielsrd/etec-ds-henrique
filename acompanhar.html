@@ -70,7 +70,7 @@
     function pctColor(p) { return p >= 60 ? "var(--green)" : p >= 50 ? "var(--amber)" : "var(--red)"; }
     function pctClass(p) { return p >= 60 ? "ok" : p >= 50 ? "warn" : "bad"; }
     function ago(ts) {
-      if (!ts) return "sem horário registrado";
+      if (!ts) return "nada novo desde que a sincronização foi ligada (21/11)";
       const min = Math.round((Date.now() - ts) / 60000);
       const t = new Date(ts);
       const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
@@ -119,7 +119,10 @@
       const known = (c.known || []).length;
       const vf = Object.values(p.vfHistory || {});
       const vfOk = vf.filter((x) => x === true).length;
-      const qh = Object.values(p.qHistory || {});
+      const qh = Object.entries(p.qHistory || {}).filter(([k]) => {
+        const i = k.lastIndexOf("_"); const ex = D.exams[k.slice(0, i)];
+        return !!(ex && ex.questions.some((q) => q.num === Number(k.slice(i + 1))));
+      }).map(([, v]) => v);
       const qOk = qh.filter((x) => x === true).length;
       const labs = (D.phase2 && D.phase2.labs) || [];
       const checkTotal = labs.reduce((n, lab) => n + ((lab.checklist || []).length), 0);
