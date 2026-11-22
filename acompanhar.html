@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Acompanhamento ETEC DS</title>
+  <style>
+    :root { --bg:#f1f5f9; --surface:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --primary:#2563eb; --green:#16a34a; --green-soft:#dcfce7; --red:#dc2626; --red-soft:#fee2e2; --amber:#d97706; --amber-soft:#fef3c7; --track:#e2e8f0; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0b1220; --surface:#111a2e; --text:#e2e8f0; --muted:#94a3b8; --border:#1e293b; --primary:#60a5fa; --green:#4ade80; --green-soft:#14532d; --red:#f87171; --red-soft:#450a0a; --amber:#fbbf24; --amber-soft:#451a03; --track:#1e293b; } }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:15px; line-height:1.45; }
+    header { background:#0f172a; color:#fff; padding:14px 16px; }
+    header h1 { margin:0; font-size:19px; }
+    header p { margin:4px 0 0; color:#cbd5e1; font-size:13.5px; }
+    main { max-width:980px; margin:0 auto; padding:14px 16px 40px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; min-width:0; }
+    .panel h2 { margin:0 0 10px; font-size:16.5px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+    .kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .kpi .l { font-size:12.5px; color:var(--muted); font-weight:600; }
+    .kpi .v { font-size:22px; font-weight:800; margin-top:2px; }
+    .kpi small { color:var(--muted); font-size:12.5px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--border); vertical-align:top; }
+    th { font-size:12.5px; color:var(--muted); font-weight:700; }
+    .table-wrap { overflow-x:auto; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12.5px; font-weight:700; white-space:nowrap; }
+    .ok { background:var(--green-soft); color:var(--green); }
+    .bad { background:var(--red-soft); color:var(--red); }
+    .warn { background:var(--amber-soft); color:var(--amber); }
+    .muted { color:var(--muted); }
+    .bar { height:8px; background:var(--track); border-radius:99px; overflow:hidden; margin-top:4px; }
+    .bar > div { height:100%; border-radius:99px; }
+    .areas { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; }
+    .area-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; padding:6px 0; border-bottom:1px solid var(--border); font-size:14px; }
+    .area-row .bar { grid-column:1 / -1; }
+    .days { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; }
+    .day { border:1px solid var(--border); border-radius:10px; padding:8px 10px; font-size:13.5px; }
+    .day b { display:block; font-size:12.5px; color:var(--muted); }
+    .day.done { border-color:var(--green); }
+    .day.late { border-color:var(--red); }
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button { font:inherit; font-weight:700; font-size:14px; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:9px; padding:7px 12px; cursor:pointer; }
+    .err { background:var(--red-soft); color:var(--red); border-color:var(--red); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Acompanhamento</h1>
+    <p id="subtitle">Somente leitura: esta página não altera o progresso do aluno.</p>
+  </header>
+  <main id="root"><section class="panel">Carregando…</section></main>
+
+  <script src="./dados_plataforma.js?v=20261121k"></script>
+  <script>
+    const D = window.ETEC_DATA;
+    const API = "https://etec-ds-sync.bieldetilu.workers.dev";
+    const WATCH_KEY = "etec_watch_code";
+    const REAL_DAY_ISOS = {
+      1: "2026-11-21", 2: "2026-11-22", 3: "2026-11-23", 4: "2026-11-24",
+      5: "2026-11-25", 6: "2026-11-26", 7: "2026-11-27", 8: "2026-11-28",
+      9: "2026-11-29", 10: "2026-11-30", 11: "2026-12-01", 12: "2026-12-02",
+      13: "2026-12-03", 14: "2026-12-05", 15: "2026-12-06", 16: "2026-12-07"
+    };
+
+    function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function todayIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function daysUntil(iso) { const [y, m, d] = iso.split("-").map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000); }
+    function pctColor(p) { return p >= 60 ? "var(--green)" : p >= 50 ? "var(--amber)" : "var(--red)"; }
+    function pctClass(p) { return p >= 60 ? "ok" : p >= 50 ? "warn" : "bad"; }
+    function ago(ts) {
+      if (!ts) return "sem horário registrado";
+      const min = Math.round((Date.now() - ts) / 60000);
+      const t = new Date(ts);
+      const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+      const dd = `${String(t.getDate()).padStart(2, "0")}/${String(t.getMonth() + 1).padStart(2, "0")}`;
+      if (min < 1) return `agora mesmo (${hhmm})`;
+      if (min < 60) return `há ${min} min (${hhmm})`;
+      if (min < 60 * 24) return `há ${Math.round(min / 60)} h (${dd} ${hhmm})`;
+      return `há ${Math.round(min / 1440)} dia(s) (${dd} ${hhmm})`;
+    }
+
+    function getCode() {
+      let code = null;
+      try {
+        const u = new URL(location.href);
+        const c = (u.searchParams.get("c") || "").trim().toLowerCase();
+        if (/^[a-z0-9]{8,32}$/.test(c)) { code = c; localStorage.setItem(WATCH_KEY, c); }
+        if (!code) code = localStorage.getItem(WATCH_KEY);
+      } catch (e) {}
+      return code;
+    }
+
+    function areaStats(qHistory) {
+      const byArea = {};
+      for (const [key, ok] of Object.entries(qHistory || {})) {
+        const i = key.lastIndexOf("_");
+        const ex = D.exams[key.slice(0, i)];
+        const q = ex && ex.questions.find((x) => x.num === Number(key.slice(i + 1)));
+        if (!q) continue;
+        const a = (byArea[q.area] = byArea[q.area] || { hits: 0, total: 0 });
+        a.total += 1; if (ok === true) a.hits += 1;
+      }
+      return byArea;
+    }
+
+    function render(data) {
+      const p = data.p || {}, c = data.c || {};
+      const name = String(p.profileName || "o aluno").slice(0, 30);
+      document.title = `Acompanhamento — ${name}`;
+      document.getElementById("title").textContent = `📊 Acompanhamento — ${name}`;
+      const last = Math.max(Number(p._t) || 0, Number(c._t) || 0);
+      document.getElementById("subtitle").textContent = `Última atividade: ${ago(last)} • Somente leitura: esta página não altera o progresso.`;
+
+      const done = new Set((p.completedDays || []).map(Number));
+      const today = todayIso();
+      const late = D.chapters.filter((ch) => REAL_DAY_ISOS[ch.day] && REAL_DAY_ISOS[ch.day] < today && !done.has(ch.day));
+      const known = (c.known || []).length;
+      const vf = Object.values(p.vfHistory || {});
+      const vfOk = vf.filter((x) => x === true).length;
+      const qh = Object.values(p.qHistory || {});
+      const qOk = qh.filter((x) => x === true).length;
+      const labs = (D.phase2 && D.phase2.labs) || [];
+      const checkTotal = labs.reduce((n, lab) => n + ((lab.checklist || []).length), 0);
+      const checkDone = Object.entries(p.checks || {}).filter(([k, v]) => v === true && k.startsWith("p2_")).length;
+
+      const kpis = `
+        <section class="kpis">
+          <div class="kpi"><div class="l">Prova escrita (04/12)</div><div class="v">${Math.max(0, daysUntil(D.examDateIso || "2026-12-04"))} dias</div><small>Prática + entrevista: 08/12</small></div>
+          <div class="kpi"><div class="l">Dias da trilha concluídos</div><div class="v">${done.size} / ${D.chapters.length}</div>${late.length ? `<small style="color:var(--red); font-weight:700;">${late.length} atrasado(s)</small>` : `<small>em dia</small>`}</div>
+          <div class="kpi"><div class="l">Questões respondidas</div><div class="v">${qh.length}</div><small>${qh.length ? Math.round(qOk / qh.length * 100) + "% de acerto (última tentativa)" : "nenhuma ainda"}</small></div>
+          <div class="kpi"><div class="l">Erros a refazer (Revanche)</div><div class="v">${(p.wrongQueue || []).length}</div><small>saem quando ele acerta na Revanche</small></div>
+          <div class="kpi"><div class="l">Flashcards dominados</div><div class="v">${known} / ${D.flashcards.length}</div><small>${(c.review || []).length} para revisar</small></div>
+          <div class="kpi"><div class="l">V ou F</div><div class="v">${vf.length ? Math.round(vfOk / vf.length * 100) + "%" : "—"}</div><small>${vf.length} respondidas</small></div>
+          <div class="kpi"><div class="l">Checklist da 2ª fase</div><div class="v">${checkDone} / ${checkTotal}</div><small>labs práticos</small></div>
+          <div class="kpi"><div class="l">XP</div><div class="v">${Number(c.xp) || 0}</div><small>sequência atual: ${Number(c.streak) || 0}</small></div>
+        </section>`;
+
+      // Simulados
+      const examRows = Object.entries(p.examScores || {})
+        .filter(([id]) => D.exams[id])
+        .sort(([a], [b]) => {
+          const order = [...(D.primaryExamIds || []), ...(D.extraExamIds || [])];
+          return (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99);
+        })
+        .map(([id, sc]) => {
+          const ex = D.exams[id];
+          const pct = sc.total ? Math.round(sc.hits / sc.total * 100) : 0;
+          let verdict;
+          if (ex.cutoff && sc.total === ex.questions.length && ex.questions.length >= 40) verdict = sc.hits >= ex.cutoff ? `<span class="pill ok">passaria (corte ${ex.cutoff})</span>` : `<span class="pill bad">abaixo do corte (${ex.cutoff})</span>`;
+          else verdict = `<span class="pill ${pctClass(pct)}">${pct}%</span>`;
+          return `<tr><td>${esc(ex.title)}</td><td><b>${sc.hits}</b> / ${sc.total}</td><td>${verdict}</td></tr>`;
+        }).join("");
+      const notDone = (D.primaryExamIds || []).filter((id) => !(p.examScores || {})[id] && D.exams[id]).map((id) => esc(D.exams[id].title));
+      const exams = `
+        <section class="panel">
+          <h2>📝 Simulados e provas (melhor nota)</h2>
+          ${examRows ? `<div class="table-wrap"><table><thead><tr><th>Prova</th><th>Acertos</th><th>Resultado</th></tr></thead><tbody>${examRows}</tbody></table></div>` : `<p class="muted">Nenhuma prova concluída ainda. A primeira é o diagnóstico (prova real de dez/2025).</p>`}
+          ${notDone.length ? `<p class="muted" style="margin:10px 0 0; font-size:13.5px;">Ainda não feitas (principais): ${notDone.join(" • ")}</p>` : ""}
+        </section>`;
+
+      // Áreas
+      const st = areaStats(p.qHistory);
+      const areaBlock = (tech) => {
+        const rows = D.areas.filter((a) => !!a.tech === tech && st[a.id]).map((a) => {
+          const s = st[a.id]; const pct = Math.round(s.hits / s.total * 100);
+          return `<div class="area-row"><span>${esc(a.title)}</span><span><b>${s.hits}/${s.total}</b> <span class="pill ${pctClass(pct)}">${pct}%</span></span><div class="bar"><div style="width:${pct}%; background:${pctColor(pct)}"></div></div></div>`;
+        }).join("");
+        return rows || `<p class="muted">Sem questões respondidas nesta parte.</p>`;
+      };
+      const areas = `
+        <section class="panel">
+          <h2>🎯 Acertos por matéria</h2>
+          <p class="muted" style="margin:0 0 10px; font-size:13.5px;">Conta a última resposta de cada questão (provas, simulados e quizzes da trilha). Vermelho = abaixo de 50%: é onde reforçar.</p>
+          <div class="areas">
+            <div><h3 style="margin:0 0 4px; font-size:14.5px;">Parte técnica</h3>${areaBlock(true)}</div>
+            <div><h3 style="margin:0 0 4px; font-size:14.5px;">Base Comum</h3>${areaBlock(false)}</div>
+          </div>
+        </section>`;
+
+      // Trilha
+      const dayCards = D.chapters.map((ch) => {
+        const iso = REAL_DAY_ISOS[ch.day];
+        const isDone = done.has(ch.day);
+        const isLate = !isDone && iso && iso < today;
+        const isToday = iso === today;
+        const ms = (p.moduleScores || {})[ch.day];
+        const status = isDone ? `<span class="pill ok">✓ feito</span>` : isLate ? `<span class="pill bad">atrasado</span>` : isToday ? `<span class="pill warn">hoje</span>` : `<span class="muted" style="font-size:12.5px;">a fazer</span>`;
+        return `<div class="day ${isDone ? "done" : isLate ? "late" : ""}"><b>Dia ${ch.day} • ${esc(ch.dateLabel)}</b>${esc(ch.title)}<div style="margin-top:4px;">${status}${ms ? ` <span class="muted" style="font-size:12.5px;">quiz ${ms.hits}/${ms.total}</span>` : ""}</div></div>`;
+      }).join("");
+      const trail = `<section class="panel"><h2>🗺️ Trilha de 16 dias</h2><div class="days">${dayCards}</div></section>`;
+
+      const toolbar = `<section class="toolbar"><button onclick="load()">🔄 Atualizar</button><span class="muted" style="font-size:13px;">Atualiza sozinho a cada minuto.</span></section>`;
+      document.getElementById("root").innerHTML = toolbar + kpis + exams + areas + trail;
+    }
+
+    let code = getCode();
+    async function load() {
+      const root = document.getElementById("root");
+      if (!code) {
+        root.innerHTML = `<section class="panel err">Falta o código do aluno no link (…/acompanhar.html?c=CÓDIGO).</section>`;
+        return;
+      }
+      try {
+        const res = await fetch(`${API}/p/${code}`, { cache: "no-store" }); // só leitura (GET)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.p) { root.innerHTML = `<section class="panel">Ainda não há progresso salvo para este código.</section>`; return; }
+        render(data);
+      } catch (e) {
+        root.innerHTML = `<section class="panel err">Não consegui buscar o progresso agora (${esc(e.message)}). Verifique a internet e clique em Atualizar.<br><button onclick="load()" style="margin-top:8px;">🔄 Tentar de novo</button></section>`;
+      }
+    }
+    load();
+    setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
+  </script>
+</body>
+</html>
