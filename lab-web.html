@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>Laboratório de Web — HTML e CSS (Dia 14)</title>
-  <link rel="stylesheet" href="./lab-comum.css?v=20261204b" />
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204c" />
   <style>
     .ed-tabs { display: flex; gap: 4px; margin-bottom: -2px; }
     .ed-tabs span { font-size: 13px; font-weight: 700; background: var(--code-bg); color: var(--code-fg); padding: 3px 10px; border-radius: 8px 8px 0 0; }
@@ -36,7 +36,7 @@
   <section class="hero">
     <h1>Página web na prática: HTML e CSS do zero</h1>
     <p>Na prova prática, é provável que peçam uma página com cabeçalho, menu, imagem, lista, tabela, formulário e CSS. Aqui você escreve o código, vê a página aparecer ao lado enquanto digita e confere se tem tudo o que foi pedido.</p>
-    <p><b>Como usar:</b> em cada passo, leia o <b>📖 Aprenda</b> e clique em <b>Ver resultado</b>. Depois faça o <b>✍️ Pratique</b>: o editor de cima é o <code>index.html</code> e o de baixo é o <code>style.css</code>. Clique em <b>Conferir</b> para ver o que falta. No fim, faça o <b>🏁 Teste final</b> de 40 minutos, que é igual a uma prova.</p>
+    <p><b>Como usar:</b> em cada passo, leia o <b>📖 Aprenda</b> e clique em <b>Ver resultado</b>. Depois faça o <b>✍️ Pratique</b>: o editor de cima é o <code>index.html</code> e o de baixo é o <code>style.css</code>. Clique em <b>Conferir</b> para ver o que falta. Os editores são <b>o mesmo editor do VS Code</b>: no HTML vazio, digite <code>!</code> e aperte <b>Tab</b> para criar o esqueleto; <code>ul&gt;li*3</code> + <b>Tab</b> cria uma lista; as tags fecham sozinhas. (No celular fica um editor simples.) No fim, faça o <b>🏁 Teste final</b> de 40 minutos, que é igual a uma prova.</p>
     <p>Tempo total: umas 3 horas. O progresso fica salvo neste aparelho. No laboratório da Etec, você vai usar o <b>VS Code</b>: os atalhos estão no fim da página.</p>
     <div class="route" id="route"></div>
   </section>
@@ -56,8 +56,8 @@
   </details>
 </main>
 
-<script src="./lab-comum.js?v=20261204b"></script>
-<script src="./lab-web.js?v=20261204b"></script>
+<script src="./lab-comum.js?v=20261204c"></script>
+<script src="./lab-web.js?v=20261204c"></script>
 <script>
 (function () {
   "use strict";
@@ -110,7 +110,7 @@
     const upd = () => { fr.srcdoc = buildDoc(th.value, tc.value); };
     const changed = () => { clearTimeout(t); t = setTimeout(upd, 300); onChange && onChange(th.value, tc.value); };
     th.addEventListener("input", changed); tc.addEventListener("input", changed);
-    L.editor(th, onRun, "html"); L.editor(tc, onRun, "css");
+    L.editor(th, onRun, "html", true); L.editor(tc, onRun, "css", true);
     upd();
     return { el, get html() { return th.value; }, get css() { return tc.value; }, set(h, c) { th.value = h; tc.value = c; upd(); onChange && onChange(h, c); } };
   }

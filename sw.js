@@ -1,4 +1,4 @@
-const CACHE_NAME = "etec-ds-henrique-v11";
+const CACHE_NAME = "etec-ds-henrique-v12";
 const CORE_ASSETS = [
   "./",
   "./index.html",

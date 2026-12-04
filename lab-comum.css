@@ -143,3 +143,7 @@ pre.cm-hl { position: absolute; inset: 0; margin: 0; background: var(--code-bg);
 .tk-op { color: #d4d4d4; }
 .tk-punc { color: #808080; }
 .tk-sel { color: #d7ba7d; }
+
+/* Editor do VS Code (Monaco) */
+.vs-host { width: 100%; border: 2px solid var(--border); border-radius: 10px; overflow: hidden; background: #1e1e1e; }
+.vs-host:focus-within { border-color: var(--primary); }

@@ -180,8 +180,32 @@
     new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(() => { q = false; run(); }); } }).observe(document.body, { childList: true, subtree: true });
   }
 
+  // ---------- editor do VS Code (Monaco) com Emmet, carregado do CDN só quando precisa
+  const MONACO = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min";
+  const EMMET = "https://cdn.jsdelivr.net/npm/emmet-monaco-es@5.7.0/dist/emmet-monaco.min.js";
+  let monacoP = null;
+  function loadScript(src) {
+    return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function loadMonaco() {
+    if (monacoP) return monacoP;
+    const load = (async () => {
+      window.MonacoEnvironment = { getWorkerUrl: () => "data:text/javascript;charset=utf-8," + encodeURIComponent(`self.MonacoEnvironment={baseUrl:"${MONACO}/"};importScripts("${MONACO}/vs/base/worker/workerMain.js");`) };
+      await loadScript(MONACO + "/vs/loader.js");
+      window.require.config({ paths: { vs: MONACO + "/vs" } });
+      const monaco = await new Promise((ok, no) => window.require(["vs/editor/editor.main"], () => ok(window.monaco), no));
+      try { await loadScript(EMMET); window.emmetMonaco.emmetHTML(monaco, ["html"], { tokenizer: "standard" }); window.emmetMonaco.emmetCSS(monaco, ["css"], { tokenizer: "standard" }); } catch (e) {}
+      return monaco;
+    })();
+    monacoP = Promise.race([load, new Promise((_, no) => setTimeout(() => no(new Error("tempo esgotado")), 25000))]);
+    monacoP.catch(() => {});
+    return monacoP;
+  }
+  // Celular/tablet: o Monaco é ruim com teclado de toque; fica o editor simples com cores.
+  const canVs = () => !!window.matchMedia && !matchMedia("(pointer: coarse)").matches && !/[?&]simples\b/.test(location.search);
+
   // Editor: Tab = 2 espaços, Ctrl/Cmd+Enter = executar. Com lang, ganha cores por trás do texto.
-  function editor(ta, onRun, lang) {
+  function editor(ta, onRun, lang, vscode) {
     ta.setAttribute("spellcheck", "false");
     ta.setAttribute("autocapitalize", "off");
     ta.setAttribute("autocomplete", "off");
@@ -216,13 +240,65 @@
       grow();
       pre.scrollLeft = ta.scrollLeft; pre.scrollTop = ta.scrollTop;
     };
+    let vs = null, syncing = false;
     // ta.value = "..." feito pelo código (ver solução, recomeçar) também repinta.
-    Object.defineProperty(ta, "value", { configurable: true, get() { return proto.get.call(ta); }, set(v) { proto.set.call(ta, v); render(); } });
+    Object.defineProperty(ta, "value", { configurable: true, get() { return proto.get.call(ta); }, set(v) {
+      proto.set.call(ta, v); render();
+      if (vs && vs.getValue() !== String(v)) { syncing = true; vs.setValue(String(v)); syncing = false; }
+    } });
     ta.addEventListener("input", render);
     ta.addEventListener("scroll", () => { pre.scrollLeft = ta.scrollLeft; pre.scrollTop = ta.scrollTop; });
     render();
     // altura certa quando o editor aparece na tela (largura conhecida)
     if (window.ResizeObserver) new ResizeObserver(() => grow()).observe(wrap);
+
+    // Troca pelo editor do VS Code quando o editor aparece na tela. O textarea continua sendo a "fonte da verdade".
+    if (!vscode || !canVs() || !window.IntersectionObserver) return;
+    const upgrade = () => loadMonaco().then((monaco) => {
+      if (vs) return;
+      const minH = Math.max(parseInt(getComputedStyle(ta).minHeight, 10) || 110, 110);
+      const host = document.createElement("div");
+      host.className = "vs-host notranslate";
+      host.setAttribute("translate", "no");
+      wrap.parentNode.insertBefore(host, wrap);
+      wrap.style.display = "none";
+      vs = monaco.editor.create(host, {
+        value: proto.get.call(ta), language: lang, theme: "vs-dark", placeholder: ta.getAttribute("placeholder") || "",
+        fontSize: lang === "sql" ? 15 : 14, tabSize: 2, insertSpaces: true, wordWrap: "on", minimap: { enabled: false },
+        scrollBeyondLastLine: false, automaticLayout: true, fixedOverflowWidgets: true, lineNumbersMinChars: 3,
+        padding: { top: 8, bottom: 8 }, scrollbar: { alwaysConsumeMouseWheel: false, vertical: "hidden" },
+        overviewRulerLanes: 0, hideCursorInOverviewRuler: true, renderLineHighlight: "line", contextmenu: true,
+        quickSuggestions: { other: true, comments: false, strings: lang !== "html" }, suggest: { showWords: true },
+      });
+      const fit = () => { host.style.height = Math.max(minH, Math.min(vs.getContentHeight(), 1200)) + "px"; vs.layout(); };
+      vs.onDidContentSizeChange(fit); fit();
+      vs.onDidChangeModelContent(() => { if (syncing) return; proto.set.call(ta, vs.getValue()); ta.dispatchEvent(new Event("input")); });
+      vs.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => { onRun && onRun(); });
+      // Como no VS Code: ao digitar o ">" de uma tag de abertura, a tag de fechamento aparece sozinha.
+      if (lang === "html") {
+        const VOID = new Set("area base br col embed hr img input link meta source track wbr".split(" "));
+        let closing = false;
+        vs.onDidChangeModelContent((ev) => {
+          if (syncing || closing) return;
+          const ch = ev.changes[ev.changes.length - 1];
+          if (!ch || ch.text !== ">") return;
+          const model = vs.getModel(), pos = vs.getPosition(), ln = pos.lineNumber;
+          const line = model.getLineContent(ln), before = line.slice(0, pos.column - 1), after = line.slice(pos.column - 1);
+          const m = /<([a-zA-Z][\w-]*)(?:\s[^<>]*)?>$/.exec(before);
+          if (!m || /\/>$/.test(before) || VOID.has(m[1].toLowerCase()) || after.startsWith("</" + m[1])) return;
+          // fora do evento de mudança (editar dentro dele confunde o Monaco)
+          Promise.resolve().then(() => {
+            const p2 = vs.getPosition();
+            if (!p2 || p2.lineNumber !== ln || p2.column !== pos.column || model.getLineContent(ln).slice(0, pos.column - 1) !== before) return;
+            closing = true;
+            vs.executeEdits("fecha-tag", [{ range: new monaco.Range(ln, pos.column, ln, pos.column), text: `</${m[1]}>` }], [new monaco.Selection(ln, pos.column, ln, pos.column)]);
+            closing = false;
+          });
+        });
+      }
+    }).catch(() => { /* sem internet para o CDN: fica o editor simples */ });
+    const io = new IntersectionObserver((ents) => { if (ents.some((e) => e.isIntersecting)) { io.disconnect(); upgrade(); } }, { rootMargin: "400px" });
+    io.observe(wrap);
   }
 
   // Cronômetro do teste final (continua contando se a página for recarregada).
