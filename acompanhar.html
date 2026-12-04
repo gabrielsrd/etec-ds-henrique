@@ -43,6 +43,16 @@
     .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     button { font:inherit; font-weight:700; font-size:14px; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:9px; padding:7px 12px; cursor:pointer; }
     .err { background:var(--red-soft); color:var(--red); border-color:var(--red); }
+    .labs { display:grid; gap:12px; }
+    .lab { border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .lab h3 { margin:0 0 4px; font-size:15px; display:flex; gap:8px; flex-wrap:wrap; align-items:baseline; }
+    .steps { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .step { font-size:12.5px; border:1px solid var(--border); border-radius:8px; padding:3px 8px; }
+    .step.done { border-color:var(--green); background:var(--green-soft); color:var(--green); font-weight:700; }
+    details.code { margin-top:8px; font-size:13.5px; }
+    details.code summary { cursor:pointer; font-weight:700; color:var(--primary); }
+    .exw { border-top:1px solid var(--border); padding:6px 0; }
+    .exw pre { margin:4px 0 0; background:#0f172a; color:#e2e8f0; padding:8px 10px; border-radius:8px; overflow-x:auto; font-size:12.5px; white-space:pre-wrap; max-height:260px; }
   </style>
 </head>
 <body>
@@ -53,6 +63,9 @@
   <main id="root"><section class="panel">Carregando…</section></main>
 
   <script src="./dados_plataforma.js?v=20261121k"></script>
+  <script src="./lab-sql.js?v=20261204d"></script>
+  <script src="./lab-web.js?v=20261204d"></script>
+  <script src="./lab-csharp.js?v=20261204d"></script>
   <script>
     const D = window.ETEC_DATA;
     const API = "https://etec-ds-sync.bieldetilu.workers.dev";
@@ -105,12 +118,74 @@
       return byArea;
     }
 
+    // ---------- Laboratórios da 2ª fase (Web, C#, SQL)
+    function labsPanel(l) {
+      l = l || {};
+      const T = window.TreinoSQL, W = window.LabWeb, C = window.LabCSharp;
+      if (!T || !W || !C) return "";
+      const defs = [
+        { key: "web", name: "🌐 Web (HTML e CSS)", page: "lab-web.html",
+          steps: W.STEPS.map((s, i) => ({ t: `Passo ${i + 1}`, title: s.title, ids: s.ex.map((e) => e.id) })),
+          ex: W.STEPS.flatMap((s) => s.ex.map((e) => ({ id: e.id, title: e.title }))), finalTitle: W.FINAL.title, finalIds: [W.FINAL.id], lang: "web" },
+        { key: "csharp", name: "⚙️ Programação (C#)", page: "lab-csharp.html",
+          steps: C.STEPS.map((s, i) => ({ t: `Passo ${i + 1}`, title: s.title, ids: s.ex.map((e) => e.id) })),
+          ex: C.STEPS.flatMap((s) => s.ex).concat(C.FINAL.ex), finalTitle: C.FINAL.title, finalIds: C.FINAL.ex.map((e) => e.id), lang: "cs" },
+        { key: "sql", name: "🗄️ Banco de dados (SQL)", page: "lab-sql.html",
+          steps: T.PARTS.filter((p) => !p.final).map((p, i) => ({ t: `Passo ${i + 1}`, title: p.title, ids: T.EXERCISES.filter((e) => e.part === p.id).map((e) => e.id) })),
+          ex: T.EXERCISES, finalTitle: (T.PARTS.find((p) => p.final) || {}).title, finalIds: T.EXERCISES.filter((e) => (T.PARTS.find((p) => p.id === e.part) || {}).final).map((e) => e.id), lang: "sql" },
+      ];
+      const shown = (d, e, v) => {
+        if (v === undefined || v === null || v === "") return "";
+        if (d.key === "web") return `<pre>${esc((v.h || "").trim())}${v.c && v.c.trim() ? "\n\n/* style.css */\n" + esc(v.c.trim()) : ""}</pre>`;
+        if (d.key === "csharp") {
+          if (e.type === "completar" && Array.isArray(v)) return `<pre>lacunas: ${v.map((x) => esc(x || "___")).join("  |  ")}</pre>`;
+          if (e.type === "escolha") return `<pre>escolheu: ${esc((e.options || [])[v] ?? v)}</pre>`;
+          if (e.type === "ordenar" && Array.isArray(v)) return `<pre>${v.map((i) => esc((e.lines || [])[i] ?? "")).join("\n")}</pre>`;
+        }
+        return `<pre>${esc(typeof v === "string" ? v : JSON.stringify(v))}</pre>`;
+      };
+      const cards = defs.map((d) => {
+        const st = l[d.key] || {}, ok = st.ok || {}, tries = st.tries || {}, draft = st.draft || {};
+        const practiceIds = d.steps.flatMap((s) => s.ids);
+        const done = practiceIds.filter((id) => ok[id]).length;
+        const pct = practiceIds.length ? Math.round(done / practiceIds.length * 100) : 0;
+        const f = st.final || {}, best = st.bestFinal;
+        let fin;
+        if (f.finishedAt) fin = `<span class="pill ${pctClass(Math.round(f.score / f.total * 100))}">teste final: ${f.score}/${f.total}</span> <span class="muted">em ${Math.max(1, Math.round((f.finishedAt - f.startedAt) / 60000))} min, ${ago(f.finishedAt)}</span>`;
+        else if (f.startedAt) fin = `<span class="pill warn">teste final em andamento</span> <span class="muted">começou ${ago(f.startedAt)}</span>`;
+        else fin = `<span class="muted">teste final ainda não feito</span>`;
+        if (best && (!f.finishedAt || best.finishedAt !== f.finishedAt)) fin += ` <span class="muted">· melhor nota: ${best.score}/${best.total}</span>`;
+        const steps = d.steps.map((s) => {
+          const n = s.ids.filter((id) => ok[id]).length, all = n === s.ids.length && n > 0;
+          return `<span class="step ${all ? "done" : ""}" title="${esc(s.title)}">${s.t}: ${n}/${s.ids.length}${all ? " ✓" : ""}</span>`;
+        }).join("");
+        const tried = d.ex.filter((e) => ok[e.id] || tries[e.id] || (draft[e.id] !== undefined && draft[e.id] !== ""));
+        const work = tried.map((e) => {
+          const fin = d.finalIds.includes(e.id) ? " <span class='pill warn'>teste final</span>" : "";
+          const stt = ok[e.id] ? `<span class="pill ok">✓ certo</span>` : `<span class="pill bad">ainda não</span>`;
+          return `<div class="exw"><b>${esc(e.title || e.id)}</b>${fin} ${stt} <span class="muted">${tries[e.id] || 0} tentativa(s)</span>${shown(d, e, draft[e.id])}</div>`;
+        }).join("");
+        const wf = d.key === "web" && draft[d.finalIds[0]] ? `<div class="exw"><b>${esc(d.finalTitle || "Teste final")}</b> <span class='pill warn'>teste final</span>${shown(d, {}, draft[d.finalIds[0]])}</div>` : "";
+        return `<div class="lab">
+          <h3>${d.name} <span class="muted" style="font-weight:600; font-size:13px;">${st._t ? "última atividade " + ago(st._t) : "ainda não abriu"}</span></h3>
+          <div><b>${done} / ${practiceIds.length}</b> exercícios certos <span class="pill ${pctClass(pct)}">${pct}%</span> · ${fin}</div>
+          <div class="bar"><div style="width:${pct}%; background:${pctColor(pct)}"></div></div>
+          <div class="steps">${steps}</div>
+          ${work || wf ? `<details class="code"><summary>Ver o que ele escreveu (${tried.length + (wf ? 1 : 0)})</summary>${work}${wf}</details>` : ""}
+        </div>`;
+      }).join("");
+      return `<section class="panel"><h2>🧪 Laboratórios da 2ª fase (prática em 08/12)</h2>
+        <p class="muted" style="margin:0 0 10px; font-size:13.5px;">Cada laboratório tem passos com exercícios corrigidos na hora e um teste final cronometrado. Sugestão: Web no sábado, C# no domingo, SQL na segunda.</p>
+        <div class="labs">${cards}</div></section>`;
+    }
+
     function render(data) {
       const p = data.p || {}, c = data.c || {};
       const name = String(p.profileName || "o aluno").slice(0, 30);
       document.title = `Acompanhamento — ${name}`;
       document.getElementById("title").textContent = `📊 Acompanhamento — ${name}`;
-      const last = Math.max(Number(p._t) || 0, Number(c._t) || 0);
+      const labT = Object.values(data.l || {}).map((x) => Number(x && x._t) || 0);
+      const last = Math.max(Number(p._t) || 0, Number(c._t) || 0, ...labT);
       document.getElementById("subtitle").textContent = `Última atividade: ${ago(last)} • Somente leitura: esta página não altera o progresso.`;
 
       const done = new Set((p.completedDays || []).map(Number));
@@ -195,7 +270,7 @@
       const trail = `<section class="panel"><h2>🗺️ Trilha de 16 dias</h2><div class="days">${dayCards}</div></section>`;
 
       const toolbar = `<section class="toolbar"><button onclick="load()">🔄 Atualizar</button><span class="muted" style="font-size:13px;">Atualiza sozinho a cada minuto.</span></section>`;
-      document.getElementById("root").innerHTML = toolbar + kpis + exams + areas + trail;
+      document.getElementById("root").innerHTML = toolbar + kpis + labsPanel(data.l) + exams + areas + trail;
     }
 
     let code = getCode();

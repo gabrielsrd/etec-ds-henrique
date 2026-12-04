@@ -19,18 +19,148 @@
     });
   }
 
-  // Progresso: { ok: {id: true}, tries: {id: n}, draft: {id: texto}, final: {startedAt, finishedAt, score, total} }
+  // ---------- nuvem: o mesmo código pessoal da plataforma (etec_sync_code) guarda os laboratórios no servidor
+  const SYNC_API = "https://etec-ds-sync.bieldetilu.workers.dev";
+  function syncCode() {
+    try {
+      const u = new URL(location.href), c = (u.searchParams.get("c") || "").trim().toLowerCase();
+      if (u.searchParams.has("c")) { u.searchParams.delete("c"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+      if (/^[a-z0-9]{8,32}$/.test(c)) { localStorage.setItem("etec_sync_code", c); return c; }
+      const saved = localStorage.getItem("etec_sync_code");
+      if (saved && /^[a-z0-9]{8,32}$/.test(saved)) return saved;
+      const alphabet = "abcdefghjkmnpqrstuvwxyz23456789", rnd = new Uint8Array(12);
+      crypto.getRandomValues(rnd);
+      const code = Array.from(rnd, (b) => alphabet[b % alphabet.length]).join("");
+      localStorage.setItem("etec_sync_code", code);
+      return code;
+    } catch (e) { return null; }
+  }
+  const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  const obj = (x) => (isObj(x) ? x : {});
+  function newerOlder(a, b) { return (b._t || 0) > (a._t || 0) ? [b, a] : [a, b]; }
+  function betterFinal(x, y) {
+    const fx = isObj(x) && x.finishedAt ? x : null, fy = isObj(y) && y.finishedAt ? y : null;
+    if (!fx) return fy; if (!fy) return fx;
+    return (fy.score || 0) > (fx.score || 0) ? fy : fx;
+  }
+  // Igual ao do servidor (sync-worker/src/index.js): mantenha os dois iguais.
+  function mergeLab(a, b) {
+    const [n, o] = newerOlder(obj(a), obj(b));
+    const out = { ...o, ...n };
+    const ts = (v) => (v === true ? 1 : Number(v) || 0);
+    const cleared = { ...obj(o.cleared) };
+    for (const [k, v] of Object.entries(obj(n.cleared))) cleared[k] = Math.max(ts(v), ts(cleared[k]));
+    // "apagado de novo" no aparelho mais novo depois da última mudança do outro: vale o que está no mais novo
+    const nWins = (k) => ts(obj(n.cleared)[k]) > (o._t || 0);
+    const ok = {};
+    for (const k of new Set([...Object.keys(obj(o.ok)), ...Object.keys(obj(n.ok))])) {
+      const t = nWins(k) ? ts(obj(n.ok)[k]) : Math.max(ts(obj(o.ok)[k]), ts(obj(n.ok)[k]));
+      if (t > ts(cleared[k])) ok[k] = t;
+    }
+    const tries = { ...obj(o.tries) };
+    for (const [k, v] of Object.entries(obj(n.tries))) tries[k] = Math.max(Number(v) || 0, Number(tries[k]) || 0);
+    const draft = { ...obj(o.draft), ...obj(n.draft) };
+    for (const k of Object.keys(cleared)) if (nWins(k)) {
+      if (k in obj(n.tries)) tries[k] = n.tries[k]; else delete tries[k];
+      if (k in obj(n.draft)) draft[k] = n.draft[k]; else delete draft[k];
+    }
+    out.ok = ok; out.tries = tries; out.draft = draft; out.cleared = cleared;
+    out.final = obj(n.final);
+    const best = betterFinal(betterFinal(o.bestFinal, n.bestFinal), betterFinal(o.final, n.final));
+    if (best) out.bestFinal = best; else delete out.bestFinal;
+    out._t = Math.max(n._t || 0, o._t || 0);
+    return out;
+  }
+  function stable(x) {
+    if (Array.isArray(x)) return "[" + x.map(stable).join(",") + "]";
+    if (x && typeof x === "object") return "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable(x[k])).join(",") + "}";
+    return JSON.stringify(x);
+  }
+
+  // Progresso: { ok: {id: quando acertou}, tries: {id: n}, draft: {id: texto}, cleared: {id: quando apagou},
+  //              final: {startedAt, finishedAt, score, total}, bestFinal, _t: última mudança }
   function store(key) {
     let data;
     try { data = JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { data = {}; }
-    data.ok = data.ok || {}; data.tries = data.tries || {}; data.draft = data.draft || {}; data.final = data.final || {};
-    let t = null;
+    data.ok = data.ok || {}; data.tries = data.tries || {}; data.draft = data.draft || {}; data.final = data.final || {}; data.cleared = data.cleared || {};
+    const lab = key.replace(/^etec_lab_/, "");
+    const code = syncCode();
+    let t = null, ct = null, busy = false, again = false, first = true, touched = false;
+    const writeLocal = () => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} };
+    const stamp = () => { data._t = Date.now(); };
+
+    // indicador ☁️ na barra de cima
+    let pill = null;
+    function cloud(st) {
+      if (!pill) {
+        const theme = document.getElementById("themeBtn");
+        if (!theme || !theme.parentNode) return;
+        pill = document.createElement("span"); pill.className = "pill cloud"; theme.parentNode.insertBefore(pill, theme);
+      }
+      pill.textContent = st === "ok" ? "☁️✓" : st === "syncing" ? "☁️…" : "☁️⚠";
+      pill.title = st === "ok" ? "Progresso salvo na nuvem (o mesmo da plataforma)" : st === "syncing" ? "Salvando na nuvem…" : "Sem conexão: fica salvo neste aparelho e sobe quando a internet voltar";
+    }
+    function banner() {
+      if (document.getElementById("cloudBanner")) return;
+      const b = h(`<div id="cloudBanner" class="cloud-banner">☁️ Chegou progresso feito em outro aparelho. <button class="btn">Recarregar</button></div>`);
+      b.querySelector("button").onclick = () => location.reload();
+      document.body.appendChild(b);
+    }
+    async function push() {
+      if (!code || typeof fetch !== "function") return;
+      if (busy) { again = true; return; }
+      clearTimeout(ct); ct = null; busy = true; cloud("syncing");
+      try {
+        const res = await fetch(`${SYNC_API}/p/${code}`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ l: { [lab]: data } }), cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const remote = ((await res.json()).l || {})[lab];
+        if (remote) {
+          const merged = mergeLab(remote, data); // junta também o que foi digitado enquanto a resposta vinha
+          const view = (x) => stable({ ok: Object.keys(obj(x.ok)).sort(), draft: x.draft, final: x.final });
+          const changed = view(merged) !== view(data);
+          for (const k of Object.keys(data)) delete data[k];
+          Object.assign(data, merged);
+          writeLocal();
+          if (changed) {
+            let recent = false;
+            try { recent = Date.now() - Number(sessionStorage.getItem("lab_reload_" + lab) || 0) < 15000; } catch (e) {}
+            if (first && !touched && !recent) { try { sessionStorage.setItem("lab_reload_" + lab, String(Date.now())); } catch (e) {} location.reload(); return; }
+            banner();
+          }
+        }
+        cloud("ok");
+      } catch (e) {
+        cloud("off");
+      } finally {
+        busy = false; first = false;
+        if (again) { again = false; schedule(); }
+      }
+    }
+    function schedule() { clearTimeout(ct); ct = setTimeout(push, 15000); }
+    function flush() {
+      if (!code || !ct) return;
+      clearTimeout(ct); ct = null;
+      try {
+        const body = JSON.stringify({ l: { [lab]: data } });
+        if (navigator.sendBeacon && navigator.sendBeacon(`${SYNC_API}/p/${code}`, body)) return;
+        fetch(`${SYNC_API}/p/${code}`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body, keepalive: true }).catch(() => {});
+      } catch (e) {}
+    }
+    if (typeof document !== "undefined") {
+      ["keydown", "input", "click"].forEach((ev) => document.addEventListener(ev, () => { touched = true; }, true));
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else push(); });
+      window.addEventListener("pagehide", flush);
+      window.addEventListener("online", () => push());
+      setTimeout(push, 300);
+    }
+
     const api = {
       data,
-      save() { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} }, 150); },
-      saveNow() { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} },
-      mark(id, ok) { data.tries[id] = (data.tries[id] || 0) + 1; if (ok) data.ok[id] = true; api.save(); },
-      reset(ids) { for (const id of ids) { delete data.ok[id]; delete data.tries[id]; delete data.draft[id]; } api.saveNow(); },
+      save() { stamp(); clearTimeout(t); t = setTimeout(writeLocal, 150); schedule(); },
+      saveNow() { stamp(); writeLocal(); schedule(); },
+      mark(id, ok) { data.tries[id] = (data.tries[id] || 0) + 1; if (ok) data.ok[id] = Date.now(); api.save(); },
+      reset(ids) { const now = Date.now(); for (const id of ids) { delete data.ok[id]; delete data.tries[id]; delete data.draft[id]; data.cleared[id] = now; } api.saveNow(); },
+      sync: push,
     };
     return api;
   }
