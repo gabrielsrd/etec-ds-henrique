@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <title>Laboratório de Web — HTML e CSS (Dia 14)</title>
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+  <style>
+    .ed-tabs { display: flex; gap: 4px; margin-bottom: -2px; }
+    .ed-tabs span { font-size: 13px; font-weight: 700; background: var(--code-bg); color: var(--code-fg); padding: 3px 10px; border-radius: 8px 8px 0 0; }
+    .ed textarea.code { min-height: 220px; font-size: 14px; }
+    .ed textarea.css { min-height: 150px; }
+    .pv-cap { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+    iframe.preview { min-height: 390px; height: 100%; }
+    .learn iframe.preview { min-height: 160px; height: 200px; }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="./index.html">← Plataforma</a>
+    <span class="t">🌐 Laboratório de Web</span>
+    <a href="./lab-csharp.html">⚙️ C#</a>
+    <a href="./lab-sql.html">🗄️ SQL</a>
+    <span class="pill" id="prog">0/0</span>
+    <button id="themeBtn" title="Tema claro/escuro">🌙</button>
+  </div>
+  <div class="timerbar" id="timerbar"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Página web na prática: HTML e CSS do zero</h1>
+    <p>Na prova prática, é provável que peçam uma página com cabeçalho, menu, imagem, lista, tabela, formulário e CSS. Aqui você escreve o código, vê a página aparecer ao lado enquanto digita e confere se tem tudo o que foi pedido.</p>
+    <p><b>Como usar:</b> em cada passo, leia o <b>📖 Aprenda</b> e clique em <b>Ver resultado</b>. Depois faça o <b>✍️ Pratique</b>: o editor de cima é o <code>index.html</code> e o de baixo é o <code>style.css</code>. Clique em <b>Conferir</b> para ver o que falta. No fim, faça o <b>🏁 Teste final</b> de 40 minutos, que é igual a uma prova.</p>
+    <p>Tempo total: umas 3 horas. O progresso fica salvo neste aparelho. No laboratório da Etec, você vai usar o <b>VS Code</b>: os atalhos estão no fim da página.</p>
+    <div class="route" id="route"></div>
+  </section>
+  <div id="steps"></div>
+
+  <details class="card" id="vscode">
+    <summary>🖥️ No laboratório (VS Code): passo a passo e atalhos</summary>
+    <ol>
+      <li>Crie a pasta com o nome pedido no lugar que o professor indicar.</li>
+      <li>VS Code → <b>Arquivo → Abrir Pasta</b> → escolha a pasta.</li>
+      <li>Crie <code>index.html</code> e <code>style.css</code> (ícone de novo arquivo).</li>
+      <li>No <code>index.html</code>, digite <code>!</code> + <b>Tab</b> e troque <code>lang="en"</code> por <code>lang="pt-BR"</code>. Coloque o <code>&lt;link rel="stylesheet" href="style.css"&gt;</code> no head.</li>
+      <li>Abra o <code>index.html</code> no navegador (dois cliques no arquivo). A cada mudança: <b>Ctrl + S</b> no VS Code e <b>F5</b> no navegador.</li>
+    </ol>
+    <p><code>ul&gt;li*3</code> + Tab cria uma lista com 3 itens · <b>Shift + Alt + F</b> arruma a indentação · <b>Ctrl + /</b> comenta a linha · <b>Alt + ↑/↓</b> move a linha.</p>
+    <p><b>Se não funcionar:</b> salvou? o <code>href</code> do link tem o nome certo do CSS? faltou <code>;</code> ou <code>}</code> no CSS? o nome da imagem está igual ao do arquivo? os acentos quebraram (falta o <code>charset</code>)?</p>
+  </details>
+</main>
+
+<script src="./lab-comum.js?v=20261204a"></script>
+<script src="./lab-web.js?v=20261204a"></script>
+<script>
+(function () {
+  "use strict";
+  const W = window.LabWeb, L = window.Lab, esc = L.esc;
+  const S = L.store("etec_lab_web");
+  L.initTheme(document.getElementById("themeBtn"));
+  const allEx = [];
+  W.STEPS.forEach((s) => s.ex.forEach((e) => { e.step = s.id; allEx.push(e); }));
+  allEx.forEach((e, i) => { e.n = i + 1; });
+
+  // ---------- pré-visualização e conferência
+  const LINK_RE = /<link\b[^>]*href\s*=\s*["']?(?:\.\/)?style\.css["']?[^>]*>/i;
+  function buildDoc(html, css) {
+    if (!html.trim()) return `<p style="font-family:sans-serif;color:#64748b">A página aparece aqui quando você escrever o HTML.</p>`;
+    if (LINK_RE.test(html)) html = html.replace(LINK_RE, "<style>\n" + css.replace(/<\/style/gi, "") + "\n</style>");
+    return html;
+  }
+  function ctx(html, css) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const link = doc.querySelector('link[rel="stylesheet"]');
+    const href = link ? (link.getAttribute("href") || "").replace(/^\.\//, "") : "";
+    return {
+      doc, raw: html, css: css.replace(/\/\*[\s\S]*?\*\//g, ""),
+      q: (s) => doc.querySelector(s), qa: (s) => Array.from(doc.querySelectorAll(s)),
+      linked: href === "style.css",
+    };
+  }
+  function runChecks(checks, html, css) {
+    const c = ctx(html, css);
+    return checks.map((k) => { let ok = false; try { ok = !!k.f(c); } catch (e) { ok = false; } return { t: k.t, ok }; });
+  }
+  function checklistHtml(res) {
+    return `<ul class="checklist">${res.map((r) => `<li class="${r.ok ? "ok" : "no"}">${esc(r.t)}</li>`).join("")}</ul>`;
+  }
+
+  function editorPair(htmlVal, cssVal, onChange, onRun) {
+    const el = L.h(`<div class="split">
+      <div class="ed">
+        <div class="ed-tabs"><span>index.html</span></div>
+        <textarea class="code notranslate html" placeholder="Escreva o HTML aqui..."></textarea>
+        <div class="ed-tabs" style="margin-top:8px"><span>style.css</span></div>
+        <textarea class="code notranslate css" placeholder="Escreva o CSS aqui..."></textarea>
+      </div>
+      <div><div class="pv-cap">👁️ Como a página fica (atualiza enquanto você digita)</div><iframe class="preview" sandbox="" title="Pré-visualização"></iframe></div>
+    </div>`);
+    const th = el.querySelector("textarea.html"), tc = el.querySelector("textarea.css"), fr = el.querySelector("iframe");
+    th.value = htmlVal; tc.value = cssVal;
+    let t = null;
+    const upd = () => { fr.srcdoc = buildDoc(th.value, tc.value); };
+    const changed = () => { clearTimeout(t); t = setTimeout(upd, 300); onChange && onChange(th.value, tc.value); };
+    th.addEventListener("input", changed); tc.addEventListener("input", changed);
+    L.editor(th, onRun); L.editor(tc, onRun);
+    upd();
+    return { el, get html() { return th.value; }, get css() { return tc.value; }, set(h, c) { th.value = h; tc.value = c; upd(); onChange && onChange(h, c); } };
+  }
+
+  // ---------- passos
+  function stepDone(s) { return s.ex.every((e) => S.data.ok[e.id]); }
+  function refreshProgress() {
+    const ok = allEx.filter((e) => S.data.ok[e.id]).length;
+    document.getElementById("prog").textContent = `✅ ${ok}/${allEx.length}${S.data.final.finishedAt ? " · 🏁 " + S.data.final.score + "/" + S.data.final.total : ""}`;
+    document.getElementById("route").innerHTML = W.STEPS.map((s, i) => `<a href="#${s.id}" class="${stepDone(s) ? "done" : ""}"><span class="n">Passo ${i + 1} · ${s.time}${stepDone(s) ? " · ✅" : ""}</span>${esc(s.title)}</a>`).join("") +
+      `<a href="#${W.FINAL.id}" class="final ${S.data.final.finishedAt ? "done" : ""}"><span class="n">🏁 Teste final · ${W.FINAL.time}</span>Página completa</a>`;
+  }
+
+  function learnBox(l) {
+    const box = L.h(`<div class="learn"><p>${l.t}</p></div>`);
+    if (l.html) {
+      box.appendChild(L.h(`<div class="ed-tabs"><span>index.html</span></div>`));
+      box.appendChild(L.h(`<pre class="notranslate" style="margin-top:0">${esc(l.html)}</pre>`));
+      if (l.css) { box.appendChild(L.h(`<div class="ed-tabs"><span>style.css</span></div>`)); box.appendChild(L.h(`<pre class="notranslate" style="margin-top:0">${esc(l.css)}</pre>`)); }
+      const btn = L.h(`<button class="btn">▶ Ver resultado</button>`), out = L.h(`<div></div>`);
+      btn.onclick = () => { out.innerHTML = ""; const f = L.h(`<iframe class="preview" sandbox="" title="Exemplo"></iframe>`); f.srcdoc = buildDoc(l.html, l.css || ""); out.appendChild(f); };
+      box.appendChild(btn); box.appendChild(out);
+    }
+    return box;
+  }
+
+  function exCard(e) {
+    const d = S.data.draft[e.id] || {};
+    const el = L.h(`<div class="card ex" id="ex_${e.id}">
+      <h3><span class="num">${e.n}</span> ${esc(e.title)} <span class="st"></span></h3>
+      <div class="task">${e.task}</div>
+      <div class="edslot"></div>
+      <div class="btns">
+        <button class="btn primary run">✔ Conferir</button>
+        <button class="btn hint">💡 Dica</button>
+        <button class="btn solb" disabled>👀 Ver solução</button>
+        <button class="btn rst">↺ Recomeçar</button>
+        <span class="kbd">Ctrl + Enter confere</span>
+      </div>
+      <div class="out"></div><div class="extra-out"></div>
+    </div>`);
+    const st = el.querySelector(".st"), out = el.querySelector(".out"), xo = el.querySelector(".extra-out"), solb = el.querySelector(".solb");
+    const ed = editorPair(d.h ?? e.html, d.c ?? e.css, (h, c) => { S.data.draft[e.id] = { h, c }; S.save(); }, () => check());
+    el.querySelector(".edslot").appendChild(ed.el);
+    function paint() {
+      const ok = S.data.ok[e.id], tries = S.data.tries[e.id] || 0;
+      el.classList.toggle("ok", !!ok); el.classList.toggle("tried", !ok && tries > 0);
+      st.textContent = ok ? "✅ feito" : tries ? `${tries} tentativa(s)` : "";
+      solb.disabled = !ok && !tries;
+    }
+    function check() {
+      const res = runChecks(e.checks, ed.html, ed.css), ok = res.every((r) => r.ok);
+      S.mark(e.id, ok);
+      out.innerHTML = (ok ? `<div class="fb ok">✅ <b>Tudo certo!</b> Agora tente explicar em voz alta o que cada parte faz.</div>` : `<div class="fb err">Falta pouco: ${res.filter((r) => !r.ok).length} item(ns) ainda não estão como o pedido.</div>`) + checklistHtml(res);
+      paint(); refreshProgress();
+    }
+    el.querySelector(".run").onclick = check;
+    el.querySelector(".hint").onclick = () => { xo.innerHTML = `<div class="fb tip">💡 ${esc(e.hint)}</div>`; };
+    solb.onclick = () => {
+      xo.innerHTML = `<div class="sol"><div class="cap muted"><b>Uma solução possível</b></div>` +
+        (e.sol ? `<div class="ed-tabs"><span>index.html</span></div><pre class="notranslate" style="margin-top:0">${esc(e.sol)}</pre>` : "") +
+        (e.solCss ? `<div class="ed-tabs"><span>style.css</span></div><pre class="notranslate" style="margin-top:0">${esc(e.solCss)}</pre>` : "") + `</div>`;
+    };
+    el.querySelector(".rst").onclick = () => { if (confirm("Apagar o que você escreveu neste exercício e voltar ao início?")) { ed.set(e.html, e.css); out.innerHTML = ""; xo.innerHTML = ""; } };
+    paint();
+    return el;
+  }
+
+  // ---------- teste final
+  let tmr = null;
+  function finalSection() {
+    const F = W.FINAL;
+    const sec = L.h(`<section class="step" id="${F.id}"><h2>🏁 ${esc(F.title)} <span class="muted" style="font-size:14px;font-weight:400">⏱️ ${F.time}</span></h2><div class="card">${F.task}</div><div class="final-box" id="finalbox"></div><div id="finalEd"></div></section>`);
+    return sec;
+  }
+  function applyFinal() {
+    const F = W.FINAL, box = document.getElementById("finalbox"), slot = document.getElementById("finalEd"), f = S.data.final;
+    if (tmr) { tmr.stop(); tmr = null; }
+    slot.innerHTML = "";
+    if (!f.startedAt) {
+      box.innerHTML = `<p><b>Regras:</b> 40 minutos, começando com os arquivos em branco, sem dica e sem conferência automática (como na prova). Quando terminar, a página mostra o que você acertou.</p><button class="btn green" id="startF">▶ Começar o teste final</button>`;
+      box.querySelector("#startF").onclick = () => { S.data.final = { startedAt: Date.now() }; delete S.data.draft[F.id]; S.saveNow(); applyFinal(); document.getElementById(F.id).scrollIntoView(); };
+      return;
+    }
+    const d = S.data.draft[F.id] || { h: "", c: "" };
+    const ed = editorPair(d.h, d.c, (h, c) => { S.data.draft[F.id] = { h, c }; S.save(); }, null);
+    slot.appendChild(ed.el);
+    if (!f.finishedAt) {
+      box.innerHTML = `<p><b>Teste em andamento.</b> Escreva o <code>index.html</code> e o <code>style.css</code> abaixo. Confira pela pré-visualização.</p><button class="btn green" id="endF">🏁 Terminar teste</button>`;
+      box.querySelector("#endF").onclick = () => {
+        if (!confirm("Terminar o teste agora?")) return;
+        const res = runChecks(F.checks, ed.html, ed.css);
+        Object.assign(S.data.final, { finishedAt: Date.now(), score: res.filter((r) => r.ok).length, total: res.length });
+        S.saveNow(); applyFinal(); refreshProgress();
+      };
+      tmr = L.timer(document.getElementById("timerbar"), f.startedAt, F.minutes);
+    } else {
+      const res = runChecks(F.checks, ed.html, ed.css), sc = res.filter((r) => r.ok).length;
+      const mins = Math.round((f.finishedAt - f.startedAt) / 60000), pct = f.score / f.total;
+      const msg = pct >= 0.85 ? "Excelente! Uma página assim garante a parte web da prática." : pct >= 0.6 ? "Bom! Veja os itens que faltaram, treine o passo correspondente e refaça." : "Refaça os passos dos itens que faltaram e tente de novo amanhã.";
+      box.innerHTML = `<div class="score">${f.score}/${f.total}</div><p>em ${mins} minuto(s). ${msg}</p>${sc !== f.score ? `<p class="muted">Conferindo de novo com o que está no editor agora: ${sc}/${res.length}.</p>` : ""}${checklistHtml(res)}<button class="btn" id="againF">🔁 Refazer o teste</button>`;
+      box.querySelector("#againF").onclick = () => { if (!confirm("Apagar a página do teste e começar de novo?")) return; S.data.final = {}; delete S.data.draft[F.id]; S.saveNow(); applyFinal(); refreshProgress(); };
+    }
+  }
+
+  // ---------- montar
+  const root = document.getElementById("steps");
+  W.STEPS.forEach((s, i) => {
+    const sec = L.h(`<section class="step" id="${s.id}"><h2>Passo ${i + 1} — ${esc(s.title)} <span class="muted" style="font-size:14px;font-weight:400">⏱️ ${s.time}</span></h2></section>`);
+    sec.appendChild(L.h(`<div class="phase">📖 Aprenda</div>`));
+    s.learn.forEach((l) => sec.appendChild(learnBox(l)));
+    sec.appendChild(L.h(`<div class="phase">✍️ Pratique</div>`));
+    s.ex.forEach((e) => sec.appendChild(exCard(e)));
+    root.appendChild(sec);
+  });
+  root.appendChild(finalSection());
+  applyFinal();
+  refreshProgress();
+  if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,9 @@
 
 Programação é a matéria com mais aulas do 1º ano, e as provas de Taboão usam **C#**. No laboratório, a tarefa mais provável é **escrever um programa pequeno do zero**: ler dados, decidir com `if`, repetir com `for`/`while`, mostrar o resultado — e **consertar os erros** que aparecerem. Hoje você vai fazer isso **dez vezes**.
 
+> [!TIP]
+> **Comece pelo [⚙️ Laboratório interativo de C#](lab-csharp.html)**: 6 passos (aprenda → teste de mesa, completar, pôr em ordem e escrever o programa no dotnetfiddle) e um **teste final de 35 minutos**. Depois faça os desafios desta aula no computador, como no laboratório.
+
 > [!IMPORTANT]
 > Faça cada desafio **digitando**, com o cronômetro ligado, e **só depois** abra a solução. Se travar, olhe a aula do Dia 2 ou 3 — mas não a solução.
 

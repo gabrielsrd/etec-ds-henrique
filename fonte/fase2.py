@@ -8,6 +8,8 @@ PHASE2 = {
         "não foram aprovadas na avaliação prática. A Etec não publica o enunciado, mas a prática avalia as matérias técnicas do "
         "1º ano. Treine as três provas abaixo <strong>no computador, cronometrando e sem copiar</strong>. Só abra a solução "
         "depois de terminar. As aulas dos Dias 14, 15 e 16 explicam cada passo."
+        "<br><br><strong>Laboratórios interativos (aprenda → pratique com correção na hora → teste final):</strong> "
+        "<a href=\"lab-web.html\">🌐 Web</a> · <a href=\"lab-csharp.html\">⚙️ C#</a> · <a href=\"lab-sql.html\">🗄️ Banco de Dados</a>"
     ),
     "labs": [
         {

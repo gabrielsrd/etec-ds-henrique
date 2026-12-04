@@ -2,6 +2,9 @@
 
 A prova escrita passou. Agora começa o treino para **terça, 08/12, às 13h**: **avaliação prática no laboratório + entrevista**, das 13h às 15h30. É a etapa que, nos últimos 4 anos, **nenhum** dos 9 candidatos que passaram da escrita conseguiu vencer. A Etec não publica o enunciado da prática, mas o edital diz que ela avalia **a parte profissionalizante** — as matérias técnicas do 1º ano. As três tarefas mais prováveis são as dos Dias 14, 15 e 16: **uma página web**, **um programa simples** e **um banco de dados**.
 
+> [!TIP]
+> **Comece pelo [🌐 Laboratório interativo de Web](lab-web.html)**: 7 passos curtos (aprenda → pratique, com a página aparecendo ao lado enquanto você digita → conferência automática) e um **teste final de 40 minutos** igual a uma prova. Depois faça os desafios desta aula no computador, como no laboratório.
+
 > [!IMPORTANT]
 > **Regra destes três dias: tudo no computador, digitando, sem copiar e colar.** No laboratório você vai estar sozinho diante de uma tela em branco. O treino é chegar lá já tendo feito isso várias vezes, cronometrando.
 

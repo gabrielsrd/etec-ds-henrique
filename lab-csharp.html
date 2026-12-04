@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <title>Laboratório de Programação — C# (Dia 15)</title>
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+  <style>
+    pre.cs { background: var(--code-bg); color: var(--code-fg); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.55; margin: 8px 0; }
+    pre.cs input { font-family: inherit; font-size: 14px; background: #1e293b; color: #fde68a; border: 1px solid #64748b; border-radius: 5px; padding: 0 4px; text-align: center; }
+    pre.cs input.bad { border-color: #f87171; background: #450a0a; }
+    pre.cs input.good { border-color: #22c55e; }
+    pre.tela { background: #000; color: #e5e7eb; padding: 10px 12px; border-radius: 8px; font-size: 14px; white-space: pre-wrap; margin: 6px 0; }
+    textarea.code.tela { background: #000; min-height: 90px; }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="./index.html">← Plataforma</a>
+    <span class="t">⚙️ Laboratório de Programação (C#)</span>
+    <a href="./lab-web.html">🌐 Web</a>
+    <a href="./lab-sql.html">🗄️ SQL</a>
+    <span class="pill" id="prog">0/0</span>
+    <button id="themeBtn" title="Tema claro/escuro">🌙</button>
+  </div>
+  <div class="timerbar" id="timerbar"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Programação em C# na prática: do WriteLine ao vetor</h1>
+    <p>Na prova prática, podem pedir um programa de console: ler dados, decidir com if, repetir com for/while e usar vetor. Aqui você aprende cada parte e treina de quatro jeitos: <b>dizer o que aparece na tela</b> (teste de mesa), <b>completar o código</b>, <b>pôr as linhas em ordem</b> e <b>escrever o programa inteiro</b>.</p>
+    <p><b>Para escrever os programas:</b> abra o <a href="https://dotnetfiddle.net" target="_blank" rel="noopener">dotnetfiddle.net</a> em outra aba (Language: <b>C#</b>, Project Type: <b>Console</b>), escreva, clique em <b>Run</b>, digite as entradas pedidas e cole aqui o que apareceu na tela. No laboratório da Etec, você vai usar o <b>Visual Studio</b> (rodar com <b>Ctrl + F5</b>).</p>
+    <p>Tempo total: umas 2 horas e meia. O progresso fica salvo neste aparelho.</p>
+    <div class="route" id="route"></div>
+  </section>
+  <div id="steps"></div>
+</main>
+
+<script src="./lab-comum.js?v=20261204a"></script>
+<script src="./lab-csharp.js?v=20261204a"></script>
+<script>
+(function () {
+  "use strict";
+  const CS = window.LabCSharp, L = window.Lab, esc = L.esc;
+  const S = L.store("etec_lab_csharp");
+  L.initTheme(document.getElementById("themeBtn"));
+  const practice = [];
+  CS.STEPS.forEach((s) => s.ex.forEach((e) => { e.step = s.id; practice.push(e); }));
+  practice.forEach((e, i) => { e.n = i + 1; });
+  CS.FINAL.ex.forEach((e, i) => { e.n = "T" + (i + 1); e.final = true; });
+  const cards = {};
+  const TYPE = { saida: "🖥️ O que aparece na tela?", completar: "🧩 Complete", escolha: "❓ Escolha", ordenar: "🔀 Ponha em ordem", programa: "💻 Escreva o programa" };
+
+  function stepDone(s) { return s.ex.every((e) => S.data.ok[e.id]); }
+  function refreshProgress() {
+    const ok = practice.filter((e) => S.data.ok[e.id]).length, f = S.data.final;
+    document.getElementById("prog").textContent = `✅ ${ok}/${practice.length}${f.finishedAt ? " · 🏁 " + f.score + "/" + f.total : ""}`;
+    document.getElementById("route").innerHTML = CS.STEPS.map((s, i) => `<a href="#${s.id}" class="${stepDone(s) ? "done" : ""}"><span class="n">Passo ${i + 1} · ${s.time}${stepDone(s) ? " · ✅" : ""}</span>${esc(s.title)}</a>`).join("") +
+      `<a href="#${CS.FINAL.id}" class="final ${f.finishedAt ? "done" : ""}"><span class="n">🏁 Teste final · ${CS.FINAL.time}</span>6 questões, como na prova</a>`;
+  }
+
+  function learnBox(l) {
+    const box = L.h(`<div class="learn"><p>${l.t}</p><pre class="cs notranslate">${esc(l.code)}</pre></div>`);
+    const btn = L.h(`<button class="btn">🖥️ Ver o que aparece na tela</button>`), out = L.h(`<div></div>`);
+    btn.onclick = () => { out.innerHTML = (l.input ? `<div class="muted">Digitando: <b>${esc(l.input)}</b></div>` : "") + `<pre class="tela notranslate">${esc(l.out)}</pre>` + (l.outNote ? `<div class="muted">${esc(l.outNote)}</div>` : ""); };
+    box.appendChild(btn); box.appendChild(out);
+    return box;
+  }
+
+  function exCard(e) {
+    const el = L.h(`<div class="card ex" id="ex_${e.id}">
+      <h3><span class="num">${e.n}</span> ${esc(e.title)} <span class="muted" style="font-size:13px;font-weight:600">${TYPE[e.type]}</span><span class="st"></span></h3>
+      <div class="body"></div>
+      <div class="btns">
+        <button class="btn primary run">✔ Conferir</button>
+        <button class="btn solb" disabled>👀 Ver resposta</button>
+        ${e.type === "programa" ? '<a class="btn" href="https://dotnetfiddle.net" target="_blank" rel="noopener">Abrir o dotnetfiddle ↗</a>' : ""}
+      </div>
+      <div class="out"></div><div class="extra-out"></div>
+    </div>`);
+    const body = el.querySelector(".body"), out = el.querySelector(".out"), xo = el.querySelector(".extra-out"), st = el.querySelector(".st"), solb = el.querySelector(".solb");
+    const draft = S.data.draft[e.id];
+    let getAnswer, showMarks = () => {};
+
+    if (e.type === "saida") {
+      body.innerHTML = `<div class="task">O que este trecho (dentro do <code>Main</code>) mostra na tela? Escreva <b>exatamente</b>, uma linha por linha.</div><pre class="cs notranslate">${esc(e.code)}</pre>`;
+      const ta = L.h(`<textarea class="code tela notranslate" placeholder="Escreva aqui o que aparece na tela..."></textarea>`);
+      ta.value = draft || ""; ta.oninput = () => { S.data.draft[e.id] = ta.value; S.save(); };
+      L.editor(ta, () => check()); body.appendChild(ta);
+      getAnswer = () => ta.value;
+    }
+    if (e.type === "completar") {
+      const vals = Array.isArray(draft) ? draft : [];
+      const html = esc(e.code).replace(/\[\[(\d+)\]\]/g, (_, n) => `<input data-i="${n}" size="${Math.max(3, Math.max(...e.answers[+n].map((a) => a.length)) + 1)}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(vals[+n] || "")}">`);
+      body.innerHTML = `<div class="task">Preencha as lacunas para o código funcionar.</div><pre class="cs notranslate">${html}</pre>`;
+      const ins = Array.from(body.querySelectorAll("input"));
+      ins.forEach((inp) => {
+        inp.oninput = () => { S.data.draft[e.id] = ins.map((x) => x.value); S.save(); inp.classList.remove("bad", "good"); };
+        inp.onkeydown = (ev) => { if (ev.key === "Enter") check(); };
+      });
+      getAnswer = () => { const a = []; ins.forEach((x) => { a[+x.dataset.i] = x.value; }); return a; };
+      showMarks = (g) => ins.forEach((x) => { const bad = g.wrong && g.wrong.includes(+x.dataset.i); x.classList.toggle("bad", bad); x.classList.toggle("good", !bad); });
+    }
+    if (e.type === "escolha") {
+      body.innerHTML = (e.code ? `<pre class="cs notranslate">${esc(e.code)}</pre>` : "") + `<div class="task"><b>${esc(e.q)}</b></div><div class="choices">${e.options.map((o, i) => `<label><input type="radio" name="r_${e.id}" value="${i}" ${draft === i ? "checked" : ""}> ${esc(o)}</label>`).join("")}</div>`;
+      body.querySelectorAll("input").forEach((r) => { r.onchange = () => { S.data.draft[e.id] = +r.value; S.save(); }; });
+      getAnswer = () => { const r = body.querySelector("input:checked"); return r ? +r.value : -1; };
+      showMarks = (g) => body.querySelectorAll("label").forEach((lb, i) => { lb.classList.remove("right", "wrong"); const r = lb.querySelector("input"); if (r.checked) lb.classList.add(g.ok ? "right" : "wrong"); });
+    }
+    if (e.type === "ordenar") {
+      let order = Array.isArray(draft) && draft.length === e.lines.length ? draft.slice() : CS.shuffled(e);
+      body.innerHTML = `<div class="task">${esc(e.q)} Use ↑ e ↓ para mover as linhas.</div><div class="parsons notranslate"></div>`;
+      const box = body.querySelector(".parsons");
+      const paintLines = () => {
+        box.innerHTML = order.map((li, k) => `<div class="ln"><button data-k="${k}" data-d="-1" title="Subir">↑</button><button data-k="${k}" data-d="1" title="Descer">↓</button><span>${esc(e.lines[li])}</span></div>`).join("");
+        box.querySelectorAll("button").forEach((b) => { b.onclick = () => { const k = +b.dataset.k, d = +b.dataset.d, j = k + d; if (j < 0 || j >= order.length) return; [order[k], order[j]] = [order[j], order[k]]; S.data.draft[e.id] = order.slice(); S.save(); paintLines(); }; });
+      };
+      paintLines();
+      getAnswer = () => order.slice();
+    }
+    if (e.type === "programa") {
+      body.innerHTML = `<div class="task">${e.task}</div><div class="fb tip">Rode o seu programa e digite: <b>${esc(e.inputShow)}</b>. Depois copie tudo o que apareceu na tela e cole abaixo.</div>`;
+      const ta = L.h(`<textarea class="code tela notranslate" placeholder="Cole aqui a saída do seu programa..."></textarea>`);
+      ta.value = draft || ""; ta.oninput = () => { S.data.draft[e.id] = ta.value; S.save(); };
+      body.appendChild(ta);
+      getAnswer = () => ta.value;
+    }
+
+    function locked() { return e.final && !S.data.final.finishedAt; }
+    function paint() {
+      const ok = S.data.ok[e.id], tries = S.data.tries[e.id] || 0;
+      el.classList.toggle("ok", !!ok); el.classList.toggle("tried", !ok && tries > 0);
+      st.textContent = ok ? "✅ feito" : tries ? `${tries} tentativa(s)` : "";
+      solb.disabled = locked() || (!ok && !tries);
+      solb.title = locked() ? "Liberada quando você terminar o teste" : "";
+    }
+    function check() {
+      const g = CS.grade(e, getAnswer());
+      S.mark(e.id, g.ok);
+      showMarks(g);
+      out.innerHTML = g.ok ? `<div class="fb ok">✅ <b>Certo!</b> ${e.explain ? esc(e.explain) : ""}</div>` : `<div class="fb err">❌ ${esc(g.msg)}</div>`;
+      paint(); refreshProgress(); updateLive();
+    }
+    function reveal() {
+      let h = "";
+      if (e.type === "saida") h = `<div class="cap muted"><b>A tela mostra:</b></div><pre class="tela notranslate">${esc(e.out)}</pre>`;
+      if (e.type === "completar") h = `<div class="cap muted"><b>Resposta:</b></div><pre class="cs notranslate">${esc(e.code.replace(/\[\[(\d+)\]\]/g, (_, n) => e.answers[+n][0]))}</pre>`;
+      if (e.type === "escolha") h = `<div class="fb tip">Resposta: <b>${esc(e.options[e.correct])}</b></div>`;
+      if (e.type === "ordenar") h = `<div class="cap muted"><b>Ordem certa:</b></div><pre class="cs notranslate">${esc(e.lines.join("\n"))}</pre>`;
+      if (e.type === "programa") h = `<div class="cap muted"><b>Uma solução possível:</b></div><pre class="cs notranslate">${esc(e.sol)}</pre>`;
+      if (e.explain) h += `<div class="fb tip">${esc(e.explain)}</div>`;
+      xo.innerHTML = h;
+    }
+    el.querySelector(".run").onclick = check;
+    solb.onclick = reveal;
+    paint();
+    cards[e.id] = { el, paint };
+    return el;
+  }
+
+  // ---------- teste final
+  let tmr = null;
+  const finalIds = () => CS.FINAL.ex.map((e) => e.id);
+  function updateLive() {
+    const el = document.getElementById("liveScore");
+    if (el) el.textContent = `Acertos até agora: ${finalIds().filter((id) => S.data.ok[id]).length}/${finalIds().length}`;
+  }
+  function applyFinal() {
+    const F = CS.FINAL, box = document.getElementById("finalbox"), exs = document.getElementById("finalExs"), f = S.data.final, n = F.ex.length;
+    if (tmr) { tmr.stop(); tmr = null; }
+    if (!f.startedAt) {
+      box.innerHTML = `<p><b>Regras:</b> ${n} questões em 35 minutos: 2 testes de mesa, 1 de completar, 1 de escolher, 1 de ordenar e 1 programa para escrever no dotnetfiddle. Respostas e explicações só aparecem quando você terminar.</p><button class="btn green" id="startF">▶ Começar o teste final</button>`;
+      box.querySelector("#startF").onclick = () => { S.reset(finalIds()); S.data.final = { startedAt: Date.now() }; S.saveNow(); location.hash = "#" + F.id; location.reload(); };
+      exs.classList.add("locked");
+    } else if (!f.finishedAt) {
+      box.innerHTML = `<p><b>Teste em andamento.</b> Confira cada questão; só no fim aparecem as respostas.</p><div class="btns"><button class="btn green" id="endF">🏁 Terminar teste</button><span id="liveScore" class="muted"></span></div>`;
+      box.querySelector("#endF").onclick = () => {
+        if (!confirm("Terminar o teste agora?")) return;
+        Object.assign(S.data.final, { finishedAt: Date.now(), score: finalIds().filter((id) => S.data.ok[id]).length, total: n });
+        S.saveNow(); applyFinal(); refreshProgress();
+      };
+      exs.classList.remove("locked");
+      tmr = L.timer(document.getElementById("timerbar"), f.startedAt, F.minutes);
+      updateLive();
+    } else {
+      const mins = Math.round((f.finishedAt - f.startedAt) / 60000), pct = f.score / f.total;
+      const msg = pct >= 0.8 ? "Muito bom! Você está pronto para a parte de programação." : pct >= 0.5 ? "Bom caminho. Veja as respostas das que errou e refaça o passo correspondente." : "Refaça os passos 3 a 5 (if, laços e vetores) e tente de novo.";
+      box.innerHTML = `<div class="score">${f.score}/${f.total}</div><p>em ${mins} minuto(s). ${msg}</p><p class="muted">Agora o botão "Ver resposta" está liberado em cada questão.</p><button class="btn" id="againF">🔁 Refazer o teste</button>`;
+      box.querySelector("#againF").onclick = () => { if (!confirm("Apagar as respostas do teste e começar de novo?")) return; S.reset(finalIds()); S.data.final = {}; S.saveNow(); location.reload(); };
+      exs.classList.remove("locked");
+    }
+    finalIds().forEach((id) => cards[id] && cards[id].paint());
+  }
+
+  // ---------- montar
+  const root = document.getElementById("steps");
+  CS.STEPS.forEach((s, i) => {
+    const sec = L.h(`<section class="step" id="${s.id}"><h2>Passo ${i + 1} — ${esc(s.title)} <span class="muted" style="font-size:14px;font-weight:400">⏱️ ${s.time}</span></h2></section>`);
+    sec.appendChild(L.h(`<div class="phase">📖 Aprenda</div>`));
+    s.learn.forEach((l) => sec.appendChild(learnBox(l)));
+    sec.appendChild(L.h(`<div class="phase">✍️ Pratique</div>`));
+    s.ex.forEach((e) => sec.appendChild(exCard(e)));
+    root.appendChild(sec);
+  });
+  const F = CS.FINAL;
+  const fsec = L.h(`<section class="step" id="${F.id}"><h2>🏁 ${esc(F.title)} <span class="muted" style="font-size:14px;font-weight:400">⏱️ ${F.time}</span></h2><div class="final-box" id="finalbox"></div><div id="finalExs"></div></section>`);
+  root.appendChild(fsec);
+  F.ex.forEach((e) => fsec.querySelector("#finalExs").appendChild(exCard(e)));
+  applyFinal();
+  refreshProgress();
+  if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+})();
+</script>
+</body>
+</html>

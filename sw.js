@@ -1,4 +1,4 @@
-const CACHE_NAME = "etec-ds-henrique-v9";
+const CACHE_NAME = "etec-ds-henrique-v10";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,10 @@ const CORE_ASSETS = [
   "./dados_plataforma.js",
   "./manifest.json",
   "./icon.svg",
+  "./lab-comum.css", "./lab-comum.js",
+  "./lab-web.html", "./lab-web.js",
+  "./lab-csharp.html", "./lab-csharp.js",
+  "./lab-sql.html", "./lab-sql.js",
   "./img/t26_p4_i1.png",
   "./img/t26_p5_i1.jpg",
   "./img/t26_p6_i1.png",

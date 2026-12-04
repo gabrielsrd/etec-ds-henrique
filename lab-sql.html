@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <title>Laboratório de Banco de Dados — SQL (Dia 16)</title>
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="./index.html">← Plataforma</a>
+    <span class="t">🗄️ Laboratório de Banco de Dados</span>
+    <a href="./lab-web.html">🌐 Web</a>
+    <a href="./lab-csharp.html">⚙️ C#</a>
+    <span class="pill" id="prog">0/0</span>
+    <button id="themeBtn" title="Tema claro/escuro">🌙</button>
+  </div>
+  <div class="timerbar" id="timerbar"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Banco de dados na prática: do SELECT ao CREATE TABLE</h1>
+    <p>Na prova prática, o mais provável é receber um banco pronto e ter que escrever consultas. Aqui você treina isso num banco de verdade, que roda no navegador, e cada resposta é corrigida na hora.</p>
+    <p><b>Como usar:</b> em cada passo, leia o <b>📖 Aprenda</b> e rode os exemplos. Depois resolva os exercícios do <b>✍️ Pratique</b>: escreva o comando e aperte <b>Executar</b> (ou <code>Ctrl + Enter</code>). No fim, faça o <b>🏁 Teste final</b> cronometrado, num banco que você nunca viu.</p>
+    <p>Tempo total: umas 2 horas e meia. Pode parar e voltar depois, porque o progresso fica salvo neste aparelho.</p>
+    <div class="route" id="route"></div>
+  </section>
+
+  <details class="card">
+    <summary>📋 Colinha: a ordem das partes e os comandos mais usados</summary>
+    <pre class="mono notranslate" style="background:var(--code-bg);color:var(--code-fg);padding:12px;border-radius:10px;overflow-x:auto">SELECT   colunas (ou *)            ← o que mostrar
+FROM     tabela
+JOIN     outra ON tabela.fk = outra.pk   ← juntar tabelas
+WHERE    condição  (=, &lt;&gt;, &gt;, &gt;=, &lt;, &lt;=, AND, OR, LIKE 'Ma%', IN (...))
+GROUP BY coluna                     ← um resultado por grupo
+HAVING   condição do grupo (COUNT(*) &gt;= 3)
+ORDER BY coluna [DESC]              ← ordenar
+LIMIT    n;                         ← só as n primeiras
+
+COUNT(*)  SUM(col)  AVG(col)  MAX(col)  MIN(col)   ← funções de grupo
+
+INSERT INTO tabela (col1, col2) VALUES (valor1, 'texto');
+UPDATE tabela SET col = valor WHERE pk = 1;     ← sempre com WHERE
+DELETE FROM tabela WHERE pk = 1;                ← sempre com WHERE
+
+SHOW TABLES;      DESCRIBE tabela;                ← conhecer um banco novo</pre>
+  </details>
+
+  <details class="card">
+    <summary>🖥️ No laboratório da Etec (MySQL Workbench): o que muda</summary>
+    <ul>
+      <li>Abra a conexão (o professor informa) e, se pedirem para criar o banco: <code>CREATE DATABASE nome;</code> e depois <code>USE nome;</code>.</li>
+      <li><b>Ctrl + Enter</b> executa só o comando onde está o cursor; <b>Ctrl + Shift + Enter</b> (ou o raio ⚡) executa tudo.</li>
+      <li>Se o professor der um arquivo <code>.sql</code>: <b>File → Open SQL Script</b> e execute tudo com o raio ⚡.</li>
+      <li>Depois de executar um CREATE TABLE, clique com o botão direito em <b>Schemas</b> → <b>Refresh All</b> para a tabela aparecer na lista.</li>
+      <li>Salve o seu script (<b>Ctrl + S</b>) na pasta que o professor indicar.</li>
+      <li>Aqui o banco é o SQLite rodando no navegador, adaptado para aceitar os comandos do MySQL (SHOW TABLES, DESCRIBE, AUTO_INCREMENT). Tudo o que você treinar aqui funciona igual no MySQL.</li>
+    </ul>
+  </details>
+
+  <div id="loading" class="card">⏳ Carregando o banco de dados...</div>
+  <div id="steps"></div>
+
+  <section class="step" id="rascunho">
+    <h2>🧪 Área de rascunho</h2>
+    <p class="muted">Teste o que quiser. Aqui o banco <b>não</b> volta ao original a cada execução. Troque de banco com <code>USE escola;</code> ou <code>USE loja;</code>.</p>
+    <div id="scratchMain"></div>
+  </section>
+</main>
+
+<button class="btn primary floating" id="schemaBtn">🗂️ Tabelas do banco escola</button>
+<div class="drawer" id="drawer"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🗂️ Banco <code>escola</code></h3><button class="btn" id="drawerClose">Fechar ✕</button></div><p class="muted">🔑 PK = chave primária (não repete) · → FK = chave estrangeira (aponta para a PK de outra tabela)</p><div class="schema" id="schema"></div></div></div>
+
+<script src="./lab-comum.js?v=20261204a"></script>
+<script src="./lab-sql.js?v=20261204a"></script>
+<script>
+(function () {
+  "use strict";
+  const T = window.TreinoSQL, L = window.Lab, esc = L.esc;
+  const S = L.store("etec_lab_sql");
+  const CDN = ["https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/", "https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/"];
+  let SQL = null, cdnBase = CDN[0];
+  L.initTheme(document.getElementById("themeBtn"));
+
+  function loadScript(src) {
+    return new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+  }
+  async function boot() {
+    for (const base of CDN) {
+      try { await loadScript(base + "sql-wasm.js"); cdnBase = base; SQL = await window.initSqlJs({ locateFile: (f) => base + f }); break; }
+      catch (e) { SQL = null; }
+    }
+    const ld = document.getElementById("loading");
+    if (!SQL) { ld.innerHTML = "⚠️ Não consegui carregar o banco de dados. Confira a internet e recarregue a página (F5)."; return; }
+    ld.remove();
+    render();
+  }
+
+  // ---------- banco
+  function wrap(db) {
+    return {
+      raw: db,
+      exec(sql) {
+        const st = db.prepare(sql);
+        try {
+          const cols = st.getColumnNames(), vals = [];
+          while (st.step()) vals.push(st.get());
+          return cols.length ? [{ columns: cols, values: vals }] : [];
+        } finally { st.free(); }
+      },
+      close() { try { db.close(); } catch (e) {} },
+    };
+  }
+  function freshDb(name) {
+    const db = new SQL.Database();
+    db.run("PRAGMA foreign_keys = ON;");
+    db.exec(T.SEEDS[name]);
+    return wrap(db);
+  }
+  function gradeEx(ex, code) {
+    const opened = [];
+    const g = T.grade(ex, code, (n) => { const d = freshDb(n); opened.push(d); return d; });
+    opened.forEach((d) => d.close());
+    return g;
+  }
+
+  // ---------- montagem
+  const partsById = Object.fromEntries(T.PARTS.map((p) => [p.id, p]));
+  const exByPart = {};
+  T.EXERCISES.forEach((e, i) => { e.n = i + 1; (exByPart[e.part] = exByPart[e.part] || []).push(e); });
+  const finalPart = T.PARTS.find((p) => p.final);
+  const cards = {};
+
+  function partDone(p) {
+    if (p.final) return !!S.data.final.finishedAt;
+    return exByPart[p.id].filter((e) => !e.extra).every((e) => S.data.ok[e.id]);
+  }
+  function refreshProgress() {
+    const total = T.EXERCISES.length, ok = T.EXERCISES.filter((e) => S.data.ok[e.id]).length;
+    document.getElementById("prog").textContent = `✅ ${ok}/${total}`;
+    const route = document.getElementById("route");
+    route.innerHTML = T.PARTS.map((p, i) => `<a href="#${p.id}" class="${partDone(p) ? "done" : ""} ${p.final ? "final" : ""}"><span class="n">${p.final ? "🏁 Teste final" : "Passo " + (i + 1)} · ${p.time}${partDone(p) ? " · ✅" : ""}</span>${esc(p.title)}</a>`).join("");
+    T.PARTS.forEach((p) => {
+      const b = document.getElementById("badge_" + p.id);
+      if (!b) return;
+      const list = exByPart[p.id], k = list.filter((e) => S.data.ok[e.id]).length;
+      b.textContent = `${k}/${list.length} feitos`; b.className = "badge" + (partDone(p) ? " ok" : "");
+    });
+  }
+
+  function render() {
+    const root = document.getElementById("steps");
+    T.PARTS.forEach((p, i) => {
+      const sec = L.h(`<section class="step" id="${p.id}">
+        <h2>${p.final ? "🏁" : "Passo " + (i + 1) + " —"} ${esc(p.title)} <span class="badge" id="badge_${p.id}"></span> <span class="muted" style="font-size:14px;font-weight:400">⏱️ ${p.time}</span></h2>
+      </section>`);
+      sec.appendChild(L.h(`<div class="phase">📖 Aprenda</div>`));
+      p.learn.forEach((l) => sec.appendChild(learnBox(l, p.db)));
+      if (p.final) sec.appendChild(finalBox(p));
+      else sec.appendChild(L.h(`<div class="phase">✍️ Pratique</div>`));
+      const wrapEx = L.h(`<div id="exs_${p.id}"></div>`);
+      exByPart[p.id].forEach((e) => { const c = exCard(e, p); cards[e.id] = c; wrapEx.appendChild(c.el); });
+      sec.appendChild(wrapEx);
+      root.appendChild(sec);
+    });
+    scratch(document.getElementById("scratchMain"), "escola");
+    buildSchema();
+    applyFinalState();
+    refreshProgress();
+    if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+  }
+
+  function learnBox(l, dbName) {
+    const box = L.h(`<div class="learn"><p>${l.t}</p></div>`);
+    if (l.sql) {
+      box.appendChild(L.h(`<pre class="notranslate">${esc(l.sql)}</pre>`));
+      const btn = L.h(`<button class="btn">▶ Rodar exemplo</button>`), out = L.h(`<div></div>`);
+      btn.onclick = () => {
+        const db = freshDb(dbName); const r = T.run(db, l.sql, dbName); db.close();
+        out.innerHTML = r.error ? `<div class="fb err">${r.error}</div>` : r.sets.map((s) => L.tableHtml(s)).join("");
+      };
+      box.appendChild(btn); box.appendChild(out);
+    }
+    return box;
+  }
+
+  function exCard(e, p) {
+    const el = L.h(`<div class="card ex" id="ex_${e.id}">
+      <h3><span class="num">${e.n}</span> ${esc(e.title)} ${e.extra ? '<span class="tag-extra">⭐ desafio extra</span>' : ""}<span class="st"></span></h3>
+      <div class="task">${e.task}</div>
+      <textarea class="code notranslate" placeholder="Escreva o comando SQL aqui..."></textarea>
+      <div class="btns">
+        <button class="btn primary run">▶ Executar</button>
+        <button class="btn hint">💡 Dica</button>
+        <button class="btn solb" disabled title="Tente pelo menos uma vez antes">👀 Ver solução</button>
+        <span class="kbd">Ctrl + Enter executa</span>
+      </div>
+      <div class="out"></div>
+      <div class="extra-out"></div>
+    </div>`);
+    const ta = el.querySelector("textarea"), out = el.querySelector(".out"), xo = el.querySelector(".extra-out");
+    const st = el.querySelector(".st"), solb = el.querySelector(".solb"), hintb = el.querySelector(".hint");
+    ta.value = S.data.draft[e.id] || "";
+    ta.addEventListener("input", () => { S.data.draft[e.id] = ta.value; S.save(); });
+    function paint() {
+      const ok = S.data.ok[e.id], tries = S.data.tries[e.id] || 0;
+      el.classList.toggle("ok", !!ok); el.classList.toggle("tried", !ok && tries > 0);
+      st.textContent = ok ? "✅ feito" : tries ? `${tries} tentativa(s)` : "";
+      const locked = p.final && !S.data.final.finishedAt;
+      solb.disabled = locked || (!ok && !tries);
+      hintb.disabled = locked;
+      solb.title = locked ? "Liberada quando você terminar o teste" : (!ok && !tries ? "Tente pelo menos uma vez antes" : "");
+    }
+    function runIt() {
+      const code = ta.value;
+      const g = gradeEx(e, code);
+      S.mark(e.id, g.ok);
+      let html = "";
+      if (g.run && !g.run.error && e.type === "select" && g.run.sets.length) html += L.tableHtml(g.run.sets[g.run.sets.length - 1], "Seu resultado");
+      if (g.ok) html += `<div class="fb ok">✅ <b>Certo!</b> ${esc(stripTags(e.explain))}</div>`;
+      else html += `<div class="fb err">❌ ${g.msg}</div>`;
+      g.notes.forEach((n) => { html += `<div class="fb info">ℹ️ ${n}</div>`; });
+      if (!g.ok && g.expected.length) html += `<details><summary>Ver como deveria ficar</summary>${g.expected.map((x) => L.tableHtml(x.set, esc(x.label))).join("")}</details>`;
+      out.innerHTML = html;
+      paint(); refreshProgress();
+      if (p.final) updateFinalScore();
+    }
+    L.editor(ta, runIt);
+    el.querySelector(".run").onclick = runIt;
+    hintb.onclick = () => { xo.innerHTML = `<div class="fb tip">💡 ${esc(e.hint)}</div>`; };
+    solb.onclick = () => { xo.innerHTML = `<div class="sol"><div class="cap muted"><b>Uma solução possível</b></div><pre class="notranslate">${esc(e.solution)}</pre><div class="fb tip">${esc(stripTags(e.explain))}</div></div>`; };
+    paint();
+    return { el, paint };
+  }
+  function stripTags(s) { return String(s).replace(/<[^>]+>/g, ""); }
+
+  // ---------- teste final
+  let tmr = null;
+  function finalBox(p) {
+    const box = L.h(`<div class="final-box" id="finalbox"></div>`);
+    return box;
+  }
+  function finalIds() { return exByPart[finalPart.id].map((e) => e.id); }
+  function applyFinalState() {
+    const box = document.getElementById("finalbox"), exs = document.getElementById("exs_" + finalPart.id);
+    const f = S.data.final, n = finalIds().length;
+    if (tmr) { tmr.stop(); tmr = null; }
+    if (!f.startedAt) {
+      box.innerHTML = `<p><b>Regras:</b> ${n} exercícios, 30 minutos, sem dica e sem solução até terminar. Use a área de rascunho logo abaixo para explorar o banco <code>loja</code> com <code>SHOW TABLES;</code> e <code>DESCRIBE</code>.</p><button class="btn green" id="startF">▶ Começar o teste final</button>`;
+      box.querySelector("#startF").onclick = () => { S.reset(finalIds()); S.data.final = { startedAt: Date.now() }; S.saveNow(); location.hash = "#" + finalPart.id; applyFinalState(); };
+      exs.classList.add("locked");
+    } else if (!f.finishedAt) {
+      box.innerHTML = `<p><b>Teste em andamento.</b> Explore o banco aqui e resolva os exercícios abaixo.</p><div id="finScratch"></div><div class="btns"><button class="btn green" id="endF">🏁 Terminar teste</button><span id="liveScore" class="muted"></span></div>`;
+      scratch(box.querySelector("#finScratch"), "loja", "SHOW TABLES;");
+      box.querySelector("#endF").onclick = () => {
+        if (!confirm("Terminar o teste agora? Depois disso, as dicas e soluções são liberadas.")) return;
+        const ok = finalIds().filter((id) => S.data.ok[id]).length;
+        Object.assign(S.data.final, { finishedAt: Date.now(), score: ok, total: n }); S.saveNow(); applyFinalState(); refreshProgress();
+      };
+      exs.classList.remove("locked");
+      tmr = L.timer(document.getElementById("timerbar"), f.startedAt, 30);
+      updateFinalScore();
+    } else {
+      const mins = Math.round((f.finishedAt - f.startedAt) / 60000);
+      const pct = f.score / f.total;
+      const msg = pct >= 0.75 ? "Muito bom! Você está pronto para um banco surpresa na prova." : pct >= 0.5 ? "Bom caminho. Refaça os exercícios que errou e depois tente o teste de novo." : "Volte nos passos 2 a 4 (WHERE, GROUP BY e JOIN), refaça os exercícios e tente de novo.";
+      box.innerHTML = `<div class="score">${f.score}/${f.total}</div><p>em ${mins} minuto(s). ${msg}</p><p class="muted">Agora as dicas e as soluções estão liberadas em cada exercício.</p><div id="finScratch"></div><button class="btn" id="againF">🔁 Refazer o teste</button>`;
+      scratch(box.querySelector("#finScratch"), "loja", "SHOW TABLES;");
+      box.querySelector("#againF").onclick = () => { if (!confirm("Apagar as respostas do teste e começar de novo?")) return; S.reset(finalIds()); S.data.final = {}; S.saveNow(); location.reload(); };
+      exs.classList.remove("locked");
+    }
+    finalIds().forEach((id) => cards[id] && cards[id].paint());
+  }
+  function updateFinalScore() {
+    const el = document.getElementById("liveScore");
+    if (el) el.textContent = `Acertos até agora: ${finalIds().filter((id) => S.data.ok[id]).length}/${finalIds().length}`;
+  }
+
+  // ---------- rascunho (banco persistente)
+  function scratch(container, dbName, initial) {
+    let cur = dbName, db = freshDb(cur);
+    const el = L.h(`<div class="card" style="margin:8px 0">
+      <div class="btns" style="margin-top:0"><span>Banco em uso: <b class="dbn">${cur}</b></span></div>
+      <textarea class="code notranslate" placeholder="SHOW TABLES;  DESCRIBE produto;  SELECT * FROM ..."></textarea>
+      <div class="btns"><button class="btn primary run">▶ Executar</button><button class="btn rst">↺ Restaurar banco original</button><span class="kbd">Ctrl + Enter executa</span></div>
+      <div class="out"></div></div>`);
+    const ta = el.querySelector("textarea"), out = el.querySelector(".out"), dbn = el.querySelector(".dbn");
+    if (initial) ta.value = initial;
+    function go() {
+      const r = T.run(db, ta.value, cur, (want) => { db.close(); cur = want; db = freshDb(cur); dbn.textContent = cur; return db; });
+      let html = r.sets.map((s) => L.tableHtml(s)).join("");
+      if (r.use && !r.error && r.sets.length === 0) html += `<div class="fb ok">Banco em uso agora: <b>${cur}</b></div>`;
+      r.notes.forEach((n) => { html += `<div class="fb info">ℹ️ ${n}</div>`; });
+      if (r.error) html += `<div class="fb err">❌ ${r.error}</div>`;
+      else if (!r.sets.length && !r.use) html += `<div class="fb ok">Comando executado.</div>`;
+      out.innerHTML = html;
+    }
+    L.editor(ta, go);
+    el.querySelector(".run").onclick = go;
+    el.querySelector(".rst").onclick = () => { db.close(); db = freshDb(cur); out.innerHTML = `<div class="fb ok">Banco <b>${cur}</b> restaurado.</div>`; };
+    container.appendChild(el);
+  }
+
+  // ---------- tabelas do banco escola
+  function buildSchema() {
+    const db = freshDb("escola");
+    const tabs = db.exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[0].values.map((r) => r[0]);
+    document.getElementById("schema").innerHTML = tabs.map((t) => {
+      const cols = db.exec(`SELECT name, type, pk FROM pragma_table_info('${t}')`)[0].values;
+      const fks = (db.exec(`SELECT "from", "table" FROM pragma_foreign_key_list('${t}')`)[0] || { values: [] }).values;
+      const fkm = Object.fromEntries(fks.map((f) => [f[0], f[1]]));
+      return `<div class="tb"><b>${t}</b>${cols.map((c) => `<div class="${c[2] ? "pk" : fkm[c[0]] ? "fk" : ""}" title="${esc(c[1])}">${c[0]} <span class="muted" style="font-size:12px">${esc(c[1])}${fkm[c[0]] ? " → " + fkm[c[0]] : ""}</span></div>`).join("")}</div>`;
+    }).join("");
+    db.close();
+    const dr = document.getElementById("drawer");
+    document.getElementById("schemaBtn").onclick = () => dr.classList.add("on");
+    document.getElementById("drawerClose").onclick = () => dr.classList.remove("on");
+    dr.onclick = (ev) => { if (ev.target === dr) dr.classList.remove("on"); };
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,9 @@
 
 Último dia antes da 2ª fase. De manhã (ou na primeira metade do estudo): **banco de dados no papel e no computador**. Depois: **a entrevista**, em voz alta. Hoje também sai o **resultado da prova escrita** — veja no site da Etec (`etects.cps.sp.gov.br`) ou na secretaria.
 
+> [!TIP]
+> **Comece pelo [🗄️ Laboratório interativo de Banco de Dados](lab-sql.html)**: um banco de verdade rodando no navegador: SHOW TABLES, DESCRIBE, SELECT, JOIN, GROUP BY, INSERT/UPDATE/DELETE e CREATE TABLE, com correção na hora, e um **teste final de 30 minutos** num banco que você nunca viu. Depois faça os desafios desta aula no computador, como no laboratório.
+
 ## PARTE 1 — DO ENUNCIADO AO BANCO
 
 ### 1. O método em 6 passos
