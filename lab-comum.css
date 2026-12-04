@@ -125,3 +125,21 @@ iframe.preview { width: 100%; min-height: 260px; border: 2px solid var(--border)
 .parsons .ln { font-family: ui-monospace, Consolas, monospace; background: var(--code-bg); color: var(--code-fg); border-radius: 8px; padding: 5px 10px; display: flex; gap: 8px; align-items: center; white-space: pre; overflow-x: auto; }
 .parsons .ln button { background: #334155; color: #fff; border: 0; border-radius: 6px; padding: 1px 8px; cursor: pointer; }
 .muted { color: var(--muted); }
+
+/* Cores de sintaxe (tema Dark+ do VS Code; o fundo do código é escuro nos dois temas) */
+.cm-wrap { position: relative; }
+.cm-wrap textarea.code.cm-on { position: relative; z-index: 1; background: transparent; color: transparent; caret-color: var(--code-fg); overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+.cm-wrap textarea.cm-on::placeholder { color: #64748b; }
+.cm-wrap textarea.cm-on::selection { background: rgba(56, 139, 253, .4); color: transparent; }
+pre.cm-hl { position: absolute; inset: 0; margin: 0; background: var(--code-bg); color: var(--code-fg); border: 2px solid transparent; border-radius: 10px; padding: 10px; font-size: 15px; line-height: 1.5; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; pointer-events: none; }
+.tk-kw, .tk-tag { color: #569cd6; }
+.tk-ctrl { color: #c586c0; }
+.tk-str, .tk-val { color: #ce9178; }
+.tk-num { color: #b5cea8; }
+.tk-com { color: #6a9955; }
+.tk-fn { color: #dcdcaa; }
+.tk-type { color: #4ec9b0; }
+.tk-var, .tk-attr, .tk-prop { color: #9cdcfe; }
+.tk-op { color: #d4d4d4; }
+.tk-punc { color: #808080; }
+.tk-sel { color: #d7ba7d; }

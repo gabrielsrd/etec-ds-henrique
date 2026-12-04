@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>Laboratório de Banco de Dados — SQL (Dia 16)</title>
-  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204b" />
 </head>
 <body>
 <header class="topbar">
@@ -76,8 +76,8 @@ SHOW TABLES;      DESCRIBE tabela;                ← conhecer um banco novo</pr
 <button class="btn primary floating" id="schemaBtn">🗂️ Tabelas do banco escola</button>
 <div class="drawer" id="drawer"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🗂️ Banco <code>escola</code></h3><button class="btn" id="drawerClose">Fechar ✕</button></div><p class="muted">🔑 PK = chave primária (não repete) · → FK = chave estrangeira (aponta para a PK de outra tabela)</p><div class="schema" id="schema"></div></div></div>
 
-<script src="./lab-comum.js?v=20261204a"></script>
-<script src="./lab-sql.js?v=20261204a"></script>
+<script src="./lab-comum.js?v=20261204b"></script>
+<script src="./lab-sql.js?v=20261204b"></script>
 <script>
 (function () {
   "use strict";
@@ -86,6 +86,7 @@ SHOW TABLES;      DESCRIBE tabela;                ← conhecer um banco novo</pr
   const CDN = ["https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/", "https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/"];
   let SQL = null, cdnBase = CDN[0];
   L.initTheme(document.getElementById("themeBtn"));
+  L.autoPaint({ ".learn pre": "sql", ".sol pre": "sql" });
 
   function loadScript(src) {
     return new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
@@ -230,7 +231,7 @@ SHOW TABLES;      DESCRIBE tabela;                ← conhecer um banco novo</pr
       paint(); refreshProgress();
       if (p.final) updateFinalScore();
     }
-    L.editor(ta, runIt);
+    L.editor(ta, runIt, "sql");
     el.querySelector(".run").onclick = runIt;
     hintb.onclick = () => { xo.innerHTML = `<div class="fb tip">💡 ${esc(e.hint)}</div>`; };
     solb.onclick = () => { xo.innerHTML = `<div class="sol"><div class="cap muted"><b>Uma solução possível</b></div><pre class="notranslate">${esc(e.solution)}</pre><div class="fb tip">${esc(stripTags(e.explain))}</div></div>`; };
@@ -300,7 +301,7 @@ SHOW TABLES;      DESCRIBE tabela;                ← conhecer um banco novo</pr
       else if (!r.sets.length && !r.use) html += `<div class="fb ok">Comando executado.</div>`;
       out.innerHTML = html;
     }
-    L.editor(ta, go);
+    L.editor(ta, go, "sql");
     el.querySelector(".run").onclick = go;
     el.querySelector(".rst").onclick = () => { db.close(); db = freshDb(cur); out.innerHTML = `<div class="fb ok">Banco <b>${cur}</b> restaurado.</div>`; };
     container.appendChild(el);

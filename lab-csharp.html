@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>Laboratório de Programação — C# (Dia 15)</title>
-  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204b" />
   <style>
     pre.cs { background: var(--code-bg); color: var(--code-fg); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.55; margin: 8px 0; }
     pre.cs input { font-family: inherit; font-size: 14px; background: #1e293b; color: #fde68a; border: 1px solid #64748b; border-radius: 5px; padding: 0 4px; text-align: center; }
@@ -41,14 +41,15 @@
   <div id="steps"></div>
 </main>
 
-<script src="./lab-comum.js?v=20261204a"></script>
-<script src="./lab-csharp.js?v=20261204a"></script>
+<script src="./lab-comum.js?v=20261204b"></script>
+<script src="./lab-csharp.js?v=20261204b"></script>
 <script>
 (function () {
   "use strict";
   const CS = window.LabCSharp, L = window.Lab, esc = L.esc;
   const S = L.store("etec_lab_csharp");
   L.initTheme(document.getElementById("themeBtn"));
+  L.autoPaint({ "pre.cs": "cs", ".parsons .ln span": "cs" });
   const practice = [];
   CS.STEPS.forEach((s) => s.ex.forEach((e) => { e.step = s.id; practice.push(e); }));
   practice.forEach((e, i) => { e.n = i + 1; });

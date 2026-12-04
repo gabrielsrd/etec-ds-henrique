@@ -35,8 +35,153 @@
     return api;
   }
 
-  // Editor: Tab = 2 espaços, Ctrl/Cmd+Enter = executar.
-  function editor(ta, onRun) {
+  // ---------- cores de sintaxe (estilo VS Code), sem depender de biblioteca externa
+  const SQL_KW = new Set("select from where and or not in is null like between order by asc desc group having limit offset distinct as join inner left right outer full cross on insert into values update set delete create table database drop alter add column primary key foreign references unique default auto_increment check constraint index view if exists use show tables databases describe desc columns union all case when then else end engine cascade modify change rename to truncate".split(" "));
+  const SQL_TYPE = new Set("int integer smallint bigint tinyint decimal numeric float double real char varchar text date datetime time timestamp boolean bool enum blob".split(" "));
+  const SQL_FN = new Set("count sum avg max min now curdate upper lower length concat round year month day coalesce ifnull substring trim".split(" "));
+  const CS_KW = new Set("using namespace class static void public private protected internal new return true false null var const readonly this base struct enum get set out ref params is as typeof".split(" "));
+  const CS_CTRL = new Set("if else for foreach in while do switch case default break continue try catch finally throw return".split(" "));
+  const CS_TYPE = new Set("int double float decimal string bool char long short byte object".split(" "));
+
+  function span(cls, txt) { return cls ? `<span class="tk-${cls}">${esc(txt)}</span>` : esc(txt); }
+
+  // Percorre o texto com uma lista de [regex, classe ou função(texto, resto) -> classe].
+  function scan(code, rules) {
+    let out = "", i = 0;
+    outer: while (i < code.length) {
+      for (const [re, cls] of rules) {
+        re.lastIndex = i;
+        const m = re.exec(code);
+        if (m && m.index === i && m[0].length) {
+          const c = typeof cls === "function" ? cls(m[0], code.slice(i + m[0].length)) : cls;
+          out += span(c, m[0]); i += m[0].length; continue outer;
+        }
+      }
+      out += esc(code[i]); i++;
+    }
+    return out;
+  }
+
+  function hlSql(code) {
+    return scan(code, [
+      [/--[^\n]*|#[^\n]*|\/\*[\s\S]*?(\*\/|$)/y, "com"],
+      [/'(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.)*"?/y, "str"],
+      [/\d+(?:\.\d+)?/y, "num"],
+      [/`[^`]*`?/y, "var"],
+      [/[A-Za-z_][\w]*/y, (w, rest) => {
+        const l = w.toLowerCase();
+        if (SQL_FN.has(l) && /^\s*\(/.test(rest)) return "fn";
+        if (SQL_KW.has(l)) return "kw";
+        if (SQL_TYPE.has(l)) return "type";
+        return "var";
+      }],
+      [/<>|!=|>=|<=|[=<>*+\-\/%]/y, "op"],
+    ]);
+  }
+
+  function hlCs(code) {
+    return scan(code, [
+      [/\/\/[^\n]*|\/\*[\s\S]*?(\*\/|$)/y, "com"],
+      [/\$?@?"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?/y, "str"],
+      [/\d+(?:\.\d+)?[fFdDmM]?/y, "num"],
+      [/[A-Za-z_]\w*/y, (w, rest) => {
+        if (CS_CTRL.has(w)) return "ctrl";
+        if (CS_KW.has(w) || CS_TYPE.has(w)) return "kw";
+        if (/^\s*\(/.test(rest)) return "fn";
+        if (/^[A-Z]/.test(w)) return "type";
+        return "var";
+      }],
+    ]);
+  }
+
+  function hlCss(code) {
+    let out = "", depth = 0, i = 0;
+    const inside = [
+      [/\/\*[\s\S]*?(\*\/|$)/y, "com"],
+      [/"[^"\n]*"?|'[^'\n]*'?/y, "str"],
+      [/[a-zA-Z-]+(?=\s*:)/y, "prop"],
+      [/#[0-9a-fA-F]{3,8}\b/y, "num"],
+      [/-?\d*\.?\d+(?:px|em|rem|%|vh|vw|fr|s|deg)?/y, "num"],
+      [/!important/y, "kw"],
+      [/[a-zA-Z-]+(?=\()/y, "fn"],
+      [/[a-zA-Z-]+/y, "val"],
+    ];
+    const outside = [
+      [/\/\*[\s\S]*?(\*\/|$)/y, "com"],
+      [/@[a-zA-Z-]+/y, "kw"],
+      [/[.#][\w-]+/y, "sel"],
+      [/::?[\w-]+/y, "sel"],
+      [/\d+(?:px|em|rem|%)?/y, "num"],
+      [/[a-zA-Z][\w-]*(?=\s*:)/y, "prop"],
+      [/[a-zA-Z][\w-]*/y, "tag"],
+    ];
+    outer: while (i < code.length) {
+      const ch = code[i];
+      if (ch === "{") { depth++; out += "{"; i++; continue; }
+      if (ch === "}") { depth = Math.max(0, depth - 1); out += "}"; i++; continue; }
+      // dentro de @media { ... } os seletores continuam sendo seletores: só é "declaração" se não houver { antes do próximo ; ou }
+      let decl = depth > 0;
+      if (decl) { const rest = code.slice(i); const a = rest.search(/[{]/), b = rest.search(/[;}]/); if (a !== -1 && (b === -1 || a < b)) decl = false; }
+      for (const [re, cls] of decl ? inside : outside) {
+        re.lastIndex = i; const m = re.exec(code);
+        if (m && m.index === i && m[0].length) { out += span(cls, m[0]); i += m[0].length; continue outer; }
+      }
+      out += esc(ch); i++;
+    }
+    return out;
+  }
+
+  function hlHtml(code) {
+    let out = "", i = 0;
+    while (i < code.length) {
+      if (code.startsWith("<!--", i)) { const e = code.indexOf("-->", i); const j = e === -1 ? code.length : e + 3; out += span("com", code.slice(i, j)); i = j; continue; }
+      if (code[i] === "<" && /[a-zA-Z!\/]/.test(code[i + 1] || "")) {
+        const m = /^<(\/?)([!a-zA-Z][\w-]*)/.exec(code.slice(i));
+        out += span("punc", "<" + m[1]) + span("tag", m[2]); i += m[0].length;
+        const tagName = m[2].toLowerCase(), closing = !!m[1];
+        while (i < code.length && code[i] !== ">" && code[i] !== "<") {
+          const rest = code.slice(i);
+          let a;
+          if ((a = /^\s+/.exec(rest))) { out += esc(a[0]); }
+          else if ((a = /^"[^"]*"?|^'[^']*'?/.exec(rest))) { out += span("str", a[0]); }
+          else if ((a = /^=/.exec(rest))) { out += span("punc", "="); }
+          else if ((a = /^[^\s=>"'<\/]+/.exec(rest))) { out += span("attr", a[0]); }
+          else { a = [rest[0]]; out += span("punc", a[0]); }
+          i += a[0].length;
+        }
+        if (code[i] === ">") { out += span("punc", ">"); i++; }
+        if (!closing && (tagName === "style" || tagName === "script")) {
+          const end = code.toLowerCase().indexOf("</" + tagName, i), j = end === -1 ? code.length : end;
+          out += tagName === "style" ? hlCss(code.slice(i, j)) : esc(code.slice(i, j)); i = j;
+        }
+        continue;
+      }
+      if (code[i] === "&") { const m = /^&#?\w+;/.exec(code.slice(i)); if (m) { out += span("num", m[0]); i += m[0].length; continue; } }
+      const n = code.slice(i).search(/<|&/); const j = n <= 0 ? (n === 0 ? i + 1 : code.length) : i + n;
+      out += esc(code.slice(i, j)); i = j;
+    }
+    return out;
+  }
+
+  const HL = { sql: hlSql, cs: hlCs, css: hlCss, html: hlHtml };
+  function hl(code, lang) { const f = HL[lang]; return f ? f(String(code)) : esc(code); }
+
+  // Pinta um <pre> estático (exemplos, soluções).
+  function paint(pre, lang) { if (!pre || !HL[lang]) return pre; pre.innerHTML = hl(pre.textContent, lang); pre.classList.add("hl"); return pre; }
+
+  // Pinta sozinho todo elemento que aparecer na página e casar com o seletor: { "pre.cs": "cs", ... }.
+  // Elementos com outros elementos dentro (ex.: lacunas com <input>) ficam como estão.
+  function autoPaint(map) {
+    const run = () => {
+      for (const sel in map) document.querySelectorAll(sel).forEach((el) => { if (!el.classList.contains("hl") && !el.firstElementChild) paint(el, map[sel]); });
+    };
+    run();
+    let q = false;
+    new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(() => { q = false; run(); }); } }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Editor: Tab = 2 espaços, Ctrl/Cmd+Enter = executar. Com lang, ganha cores por trás do texto.
+  function editor(ta, onRun, lang) {
     ta.setAttribute("spellcheck", "false");
     ta.setAttribute("autocapitalize", "off");
     ta.setAttribute("autocomplete", "off");
@@ -51,6 +196,33 @@
         ta.dispatchEvent(new Event("input"));
       }
     });
+    if (!lang || !HL[lang] || !ta.parentNode) return;
+    const wrap = document.createElement("div");
+    wrap.className = "cm-wrap";
+    const pre = document.createElement("pre");
+    pre.className = "cm-hl notranslate " + ta.className.replace(/\bcode\b/, "");
+    pre.setAttribute("aria-hidden", "true");
+    ta.parentNode.insertBefore(wrap, ta);
+    wrap.appendChild(pre); wrap.appendChild(ta);
+    ta.classList.add("cm-on");
+    const proto = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+    const grow = () => {
+      ta.style.height = "auto";
+      ta.style.height = ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + "px";
+    };
+    const render = () => {
+      const v = proto.get.call(ta);
+      pre.innerHTML = hl(v, lang) + "\n";
+      grow();
+      pre.scrollLeft = ta.scrollLeft; pre.scrollTop = ta.scrollTop;
+    };
+    // ta.value = "..." feito pelo código (ver solução, recomeçar) também repinta.
+    Object.defineProperty(ta, "value", { configurable: true, get() { return proto.get.call(ta); }, set(v) { proto.set.call(ta, v); render(); } });
+    ta.addEventListener("input", render);
+    ta.addEventListener("scroll", () => { pre.scrollLeft = ta.scrollLeft; pre.scrollTop = ta.scrollTop; });
+    render();
+    // altura certa quando o editor aparece na tela (largura conhecida)
+    if (window.ResizeObserver) new ResizeObserver(() => grow()).observe(wrap);
   }
 
   // Cronômetro do teste final (continua contando se a página for recarregada).
@@ -78,5 +250,5 @@
 
   function h(html) { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstElementChild; }
 
-  window.Lab = { esc, initTheme, store, editor, timer, tableHtml, h };
+  window.Lab = { esc, initTheme, store, editor, timer, tableHtml, h, hl, paint, autoPaint };
 })();

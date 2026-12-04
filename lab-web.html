@@ -7,11 +7,12 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>Laboratório de Web — HTML e CSS (Dia 14)</title>
-  <link rel="stylesheet" href="./lab-comum.css?v=20261204a" />
+  <link rel="stylesheet" href="./lab-comum.css?v=20261204b" />
   <style>
     .ed-tabs { display: flex; gap: 4px; margin-bottom: -2px; }
     .ed-tabs span { font-size: 13px; font-weight: 700; background: var(--code-bg); color: var(--code-fg); padding: 3px 10px; border-radius: 8px 8px 0 0; }
     .ed textarea.code { min-height: 220px; font-size: 14px; }
+    .ed pre.cm-hl { font-size: 14px; }
     .ed textarea.css { min-height: 150px; }
     .pv-cap { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
     iframe.preview { min-height: 390px; height: 100%; }
@@ -55,14 +56,15 @@
   </details>
 </main>
 
-<script src="./lab-comum.js?v=20261204a"></script>
-<script src="./lab-web.js?v=20261204a"></script>
+<script src="./lab-comum.js?v=20261204b"></script>
+<script src="./lab-web.js?v=20261204b"></script>
 <script>
 (function () {
   "use strict";
   const W = window.LabWeb, L = window.Lab, esc = L.esc;
   const S = L.store("etec_lab_web");
   L.initTheme(document.getElementById("themeBtn"));
+  L.autoPaint({ "pre[data-lang=html]": "html", "pre[data-lang=css]": "css" });
   const allEx = [];
   W.STEPS.forEach((s) => s.ex.forEach((e) => { e.step = s.id; allEx.push(e); }));
   allEx.forEach((e, i) => { e.n = i + 1; });
@@ -108,7 +110,7 @@
     const upd = () => { fr.srcdoc = buildDoc(th.value, tc.value); };
     const changed = () => { clearTimeout(t); t = setTimeout(upd, 300); onChange && onChange(th.value, tc.value); };
     th.addEventListener("input", changed); tc.addEventListener("input", changed);
-    L.editor(th, onRun); L.editor(tc, onRun);
+    L.editor(th, onRun, "html"); L.editor(tc, onRun, "css");
     upd();
     return { el, get html() { return th.value; }, get css() { return tc.value; }, set(h, c) { th.value = h; tc.value = c; upd(); onChange && onChange(h, c); } };
   }
@@ -126,8 +128,8 @@
     const box = L.h(`<div class="learn"><p>${l.t}</p></div>`);
     if (l.html) {
       box.appendChild(L.h(`<div class="ed-tabs"><span>index.html</span></div>`));
-      box.appendChild(L.h(`<pre class="notranslate" style="margin-top:0">${esc(l.html)}</pre>`));
-      if (l.css) { box.appendChild(L.h(`<div class="ed-tabs"><span>style.css</span></div>`)); box.appendChild(L.h(`<pre class="notranslate" style="margin-top:0">${esc(l.css)}</pre>`)); }
+      box.appendChild(L.h(`<pre class="notranslate" data-lang="html" style="margin-top:0">${esc(l.html)}</pre>`));
+      if (l.css) { box.appendChild(L.h(`<div class="ed-tabs"><span>style.css</span></div>`)); box.appendChild(L.h(`<pre class="notranslate" data-lang="css" style="margin-top:0">${esc(l.css)}</pre>`)); }
       const btn = L.h(`<button class="btn">▶ Ver resultado</button>`), out = L.h(`<div></div>`);
       btn.onclick = () => { out.innerHTML = ""; const f = L.h(`<iframe class="preview" sandbox="" title="Exemplo"></iframe>`); f.srcdoc = buildDoc(l.html, l.css || ""); out.appendChild(f); };
       box.appendChild(btn); box.appendChild(out);
@@ -169,8 +171,8 @@
     el.querySelector(".hint").onclick = () => { xo.innerHTML = `<div class="fb tip">💡 ${esc(e.hint)}</div>`; };
     solb.onclick = () => {
       xo.innerHTML = `<div class="sol"><div class="cap muted"><b>Uma solução possível</b></div>` +
-        (e.sol ? `<div class="ed-tabs"><span>index.html</span></div><pre class="notranslate" style="margin-top:0">${esc(e.sol)}</pre>` : "") +
-        (e.solCss ? `<div class="ed-tabs"><span>style.css</span></div><pre class="notranslate" style="margin-top:0">${esc(e.solCss)}</pre>` : "") + `</div>`;
+        (e.sol ? `<div class="ed-tabs"><span>index.html</span></div><pre class="notranslate" data-lang="html" style="margin-top:0">${esc(e.sol)}</pre>` : "") +
+        (e.solCss ? `<div class="ed-tabs"><span>style.css</span></div><pre class="notranslate" data-lang="css" style="margin-top:0">${esc(e.solCss)}</pre>` : "") + `</div>`;
     };
     el.querySelector(".rst").onclick = () => { if (confirm("Apagar o que você escreveu neste exercício e voltar ao início?")) { ed.set(e.html, e.css); out.innerHTML = ""; xo.innerHTML = ""; } };
     paint();
