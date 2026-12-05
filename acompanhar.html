@@ -167,7 +167,7 @@
         }).join("");
         const wf = d.key === "web" && draft[d.finalIds[0]] ? `<div class="exw"><b>${esc(d.finalTitle || "Teste final")}</b> <span class='pill warn'>teste final</span>${shown(d, {}, draft[d.finalIds[0]])}</div>` : "";
         return `<div class="lab">
-          <h3>${d.name} <span class="muted" style="font-weight:600; font-size:13px;">${st._t ? "última atividade " + ago(st._t) : "ainda não abriu"}</span></h3>
+          <h3>${d.name} <span class="muted" style="font-weight:600; font-size:13px;">${st._t ? "última atividade " + ago(st._t) : (Object.keys(ok).length || Object.keys(tries).length || Object.keys(draft).length) ? "feito antes da sincronização (sem horário)" : l[d.key] ? "abriu, mas ainda não começou" : "ainda não abriu"}</span></h3>
           <div><b>${done} / ${practiceIds.length}</b> exercícios certos <span class="pill ${pctClass(pct)}">${pct}%</span> · ${fin}</div>
           <div class="bar"><div style="width:${pct}%; background:${pctColor(pct)}"></div></div>
           <div class="steps">${steps}</div>
